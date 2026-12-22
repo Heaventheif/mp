@@ -1,0 +1,194 @@
+package app.player.shell
+
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.player.core.ui.R
+import app.player.core.android.StorageAccessChecker
+import app.player.core.model.MediaType
+import app.player.ui.common.PlayerDialog
+import app.player.ui.common.settingsResultAction
+import app.player.ui.common.shouldShowIntro
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+class AppPermissionsState(
+    private val context: Context,
+
+    private val settings: app.player.domain.GeneralSettingsRepository,
+    private val libraryRefresh: app.player.domain.MediaLibraryRepository,
+    private val appScope: CoroutineScope,
+    private val deferredScan: app.player.domain.MediaScanCoordinator,
+    private val launchRuntimePermissions: (Array<String>) -> Unit,
+    private val openAllFilesSettings: () -> Unit,
+    private val openAllFilesSettingsFallback: () -> Unit,
+
+    internal val allFilesSettingsPending: MutableState<Boolean>
+) {
+
+    var audioPermGranted by mutableStateOf(StorageAccessChecker.hasMediaPermission(context, MediaType.AUDIO))
+        private set
+    var videoPermGranted by mutableStateOf(StorageAccessChecker.hasMediaPermission(context, MediaType.VIDEO))
+        private set
+
+    var showIntro by mutableStateOf(false)
+        private set
+
+    var permReady by mutableStateOf(StorageAccessChecker.hasAnyMediaPermission(context))
+        private set
+
+    fun dismissIntro() {
+        showIntro = false
+        appScope.launch { settings.setPermIntroShown() }
+    }
+
+    fun refreshGrantedFlags() {
+        audioPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.AUDIO)
+        videoPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.VIDEO)
+    }
+
+    fun refreshPermissionState() {
+        audioPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.AUDIO)
+        videoPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.VIDEO)
+        appScope.launch { libraryRefresh.refresh() }
+    }
+
+    fun onAllFilesSettingsResult() {
+        if (!allFilesSettingsPending.value) return
+        allFilesSettingsPending.value = false
+        if (settingsResultAction(
+                allFilesAccessGranted = StorageAccessChecker.hasAllFilesAccess(context),
+                scopedFallback = StorageAccessChecker.scopedStorageFallbackPermissions()
+            )
+        ) {
+            launchRuntimePermissions(StorageAccessChecker.scopedStorageFallbackPermissions())
+        } else {
+            // All Files Access was granted (or no scoped fallback exists): refresh the
+            // library immediately instead of waiting for the 15s deferred-resume cooldown.
+            refreshPermissionState()
+        }
+    }
+
+    fun onRuntimePermissionsResult() {
+        refreshPermissionState()
+    }
+
+    fun requestPermissions() {
+        if (StorageAccessChecker.needsAllFilesSettings()) {
+            if (StorageAccessChecker.hasAllFilesAccess(context)) {
+                refreshPermissionState()
+                return
+            }
+            allFilesSettingsPending.value = true
+            val opened = app.player.core.suspendCatching { openAllFilesSettings() }.isSuccess
+            if (!opened) {
+
+                val fallbackOpened =
+                    app.player.core.suspendCatching { openAllFilesSettingsFallback() }.isSuccess
+                if (!fallbackOpened) {
+                    allFilesSettingsPending.value = false
+                    val fallback = StorageAccessChecker.scopedStorageFallbackPermissions()
+                    if (fallback.isNotEmpty()) launchRuntimePermissions(fallback)
+                    else launchRuntimePermissions(StorageAccessChecker.requiredMediaPermissions())
+                }
+            }
+        } else {
+            launchRuntimePermissions(StorageAccessChecker.requiredMediaPermissions())
+        }
+    }
+
+    suspend fun onFirstLaunch() {
+        audioPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.AUDIO)
+        videoPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.VIDEO)
+        val introShown = settings.permIntroShownNow()
+        if (shouldShowIntro(introShown, StorageAccessChecker.hasAnyMediaPermission(context))) showIntro = true
+        permReady = true
+        deferredScan.requestStartupScan()
+    }
+}
+
+@Composable
+fun rememberAppPermissionsState(
+
+    settings: app.player.domain.GeneralSettingsRepository,
+    libraryRefresh: app.player.domain.MediaLibraryRepository,
+    appScope: CoroutineScope,
+    deferredScan: app.player.domain.MediaScanCoordinator
+): AppPermissionsState {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val stateRef = remember { mutableStateOf<AppPermissionsState?>(null) }
+
+    val allFilesSettingsPending = rememberSaveable { mutableStateOf(false) }
+
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { stateRef.value?.onRuntimePermissionsResult() }
+
+    val allFilesLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { stateRef.value?.onAllFilesSettingsResult() }
+
+    val state = remember {
+        AppPermissionsState(
+            context, settings, libraryRefresh, appScope, deferredScan,
+            launchRuntimePermissions = { perms -> permLauncher.launch(perms) },
+            openAllFilesSettings = {
+                allFilesLauncher.launch(StorageAccessChecker.allFilesAccessIntent(context))
+            },
+            openAllFilesSettingsFallback = {
+                allFilesLauncher.launch(StorageAccessChecker.allFilesAccessFallbackIntent())
+            },
+
+            allFilesSettingsPending = allFilesSettingsPending
+        )
+    }
+    stateRef.value = state
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                state.refreshGrantedFlags()
+
+                deferredScan.requestResumeScan()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
+        state.onFirstLaunch()
+    }
+    return state
+}
+
+@Composable
+fun AppPermissionsIntroDialog(state: AppPermissionsState) {
+    if (state.showIntro) {
+        PlayerDialog(
+            onDismiss = { state.dismissIntro() },
+            title = stringResource(R.string.perm_title),
+            confirmLabel = stringResource(R.string.perm_grant),
+            onConfirm = { state.requestPermissions() }
+        ) {
+            Text(stringResource(R.string.perm_text))
+        }
+    }
+}

@@ -1,0 +1,151 @@
+package app.player.feature.video
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.IntSize
+import app.player.playback.client.PlayerVideoSize
+import app.player.playback.client.SubtitleCue
+import app.player.playback.client.PlayerConnection
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun SubtitleOverlaySync(
+    conn: PlayerConnection,
+    subtitleViewRef: MutableState<OutlineSubtitleView?>
+): State<Boolean> {
+
+    val controllerBridge = conn.bridge
+
+    val hasCues = remember { mutableStateOf(false) }
+
+    val lastCues = remember { mutableStateOf<List<SubtitleCue>>(emptyList()) }
+
+    val lastExternalCues = remember { mutableStateOf<List<SubtitleCue>>(emptyList()) }
+
+    val externalSubs by conn.externalSubs.collectAsStateWithLifecycle()
+    val externalVisible by conn.externalVisible.collectAsStateWithLifecycle()
+    val subDelayUs by conn.subDelayUs.collectAsStateWithLifecycle()
+    val isConnected by conn.isConnected.collectAsStateWithLifecycle()
+
+    // Keyed on externalSubs presence too: when an external subtitle is cleared, this
+    // effect restarts and immediately re-collects the current StateFlow value, restoring
+    // the active embedded cue instead of waiting for the next cue transition.
+    LaunchedEffect(controllerBridge, externalSubs != null) {
+        if (externalSubs != null) return@LaunchedEffect
+        controllerBridge.cues.collect { cues ->
+            if (conn.externalSubs.value != null) return@collect
+            hasCues.value = cues.isNotEmpty()
+            lastCues.value = cues
+            subtitleViewRef.value?.setCues(cues)
+        }
+    }
+
+    LaunchedEffect(subtitleViewRef.value) {
+        val v = subtitleViewRef.value ?: return@LaunchedEffect
+        v.setCues(
+            cuesOnViewAttach(
+                externalSubsActive = conn.externalSubs.value != null,
+                externalVisible = conn.externalVisible.value,
+                lastCues = lastCues.value,
+                lastExternalCues = lastExternalCues.value
+            )
+        )
+    }
+
+    LaunchedEffect(externalSubs, externalVisible, subDelayUs, isConnected) {
+        if (!subtitleSyncLoopActive(
+                externalSubsAttached = externalSubs != null,
+                externalVisible = externalVisible,
+                isConnected = isConnected
+            )
+        ) {
+
+            if (externalSubs != null && !externalVisible) {
+                hasCues.value = false
+                lastExternalCues.value = emptyList()
+                subtitleViewRef.value?.setCues(emptyList())
+            }
+            return@LaunchedEffect
+        }
+
+        val wake = Channel<Unit>(capacity = 1)
+
+        launch { conn.isPlaying.collect { if (it) wake.trySend(Unit) } }
+        launch { conn.positionMs.collect { wake.trySend(Unit) } }
+        try {
+            var last: String? = "\u0000"
+            while (true) {
+
+                val text = conn.externalSubtitleTextAt(
+                    controllerBridge.currentPositionMs() - subDelayUs / 1000
+                )
+                if (text != last) {
+                    last = text
+                    hasCues.value = text != null
+
+                    val cues = if (text == null) emptyList()
+                    else listOf(SubtitleCue(text = text))
+                    lastExternalCues.value = cues
+                    subtitleViewRef.value?.setCues(cues)
+                }
+                if (controllerBridge.isPlayingNow()) {
+                    delay(100)
+                } else {
+
+                    wake.receive()
+                }
+            }
+        } finally {
+            wake.close()
+        }
+    }
+
+    // Clear only on full disposal; a restarting effect would race with restored embedded cues.
+    DisposableEffect(Unit) {
+        onDispose { subtitleViewRef.value?.setCues(emptyList()) }
+    }
+    return hasCues
+}
+
+internal fun subtitleSyncLoopActive(
+    externalSubsAttached: Boolean,
+    externalVisible: Boolean,
+    isConnected: Boolean
+): Boolean = externalSubsAttached && externalVisible && isConnected
+
+internal fun cuesOnViewAttach(
+    externalSubsActive: Boolean,
+    externalVisible: Boolean,
+    lastCues: List<SubtitleCue>,
+    lastExternalCues: List<SubtitleCue>
+): List<SubtitleCue> =
+    if (externalSubsActive && externalVisible) lastExternalCues else lastCues
+
+internal fun defaultSubtitleBottom(
+    boxSize: IntSize,
+    defaultBottomFraction: Float,
+    videoSize: PlayerVideoSize?,
+    aspectMode: Int,
+    inPip: Boolean
+): Float {
+    val boxH = boxSize.height.toFloat()
+    val boxW = boxSize.width.toFloat()
+    if (boxH <= 0f || boxW <= 0f) return defaultBottomFraction
+    val vr = videoSize?.aspectRatio ?: (16f / 9f)
+    val frameH = when {
+        inPip || aspectMode == 1 || aspectMode == 2 -> boxH
+        aspectMode == 3 -> minOf(boxH, boxW * 3f / 4f)
+        else -> minOf(boxH, boxW / vr)
+    }
+    val gapBelow = (boxH - frameH) / 2f
+    return ((gapBelow + defaultBottomFraction * frameH) / boxH).coerceIn(0f, 0.95f)
+}

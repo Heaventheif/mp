@@ -1,0 +1,12 @@
+.gradle/
+build/
+.cxx/
+.kotlin/
+local.properties
+__pycache__/
+
+# Signing material must never be committed.
+*.p12
+*.jks
+*.keystore
+key_base64.txt

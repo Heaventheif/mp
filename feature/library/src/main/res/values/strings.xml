@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_delete">حذف الملف</string>
+    <string name="action_share">مشاركة الملف</string>
+    <string name="all_files">كل الملفات</string>
+    <string name="clear_selection">إلغاء التحديد</string>
+    <string name="close">إغلاق البحث</string>
+    <string name="folder_root">الذاكرة الداخلية</string>
+    <string name="items_count">%1$d عنصر</string>
+    <string name="no_media">لا توجد ملفات وسائط</string>
+    <string name="no_results">لا نتائج مطابقة</string>
+    <string name="perm_denied_hint">بعض الملفات أو الوظائف لن تكون متاحة دون الإذن</string>
+    <string name="regrant">إعادة منح الإذن</string>
+    <string name="search_hint">ابحث باسم الملف…</string>
+    <string name="section_audio">الصوتيات</string>
+    <string name="section_video">الفيديوهات</string>
+    <string name="select_all">تحديد الكل</string>
+    <string name="selected_count">تم تحديد %1$d</string>
+    <string name="selection_empty">لا توجد ملفات ضمن التحديد</string>
+    <string name="sort">الترتيب</string>
+    <string name="sort_asc">تصاعدي</string>
+    <string name="sort_date">التاريخ</string>
+    <string name="sort_desc">تنازلي</string>
+    <string name="sort_duration">المدة</string>
+    <string name="sort_name">الاسم</string>
+    <string name="sort_size">الحجم</string>
+    <string name="volume_sd">بطاقة SD</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play">Play</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="cancel">Cancel</string>
+    <string name="transcode_channel_name">Media conversion</string>
+    <string name="transcode_channel_desc">Progress of converting unsupported audio to playable AAC</string>
+    <string name="transcode_notification_title">Preparing file for playback…</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history">History</string>
+    <string name="history_clear_text">The entire playback history (saved positions and play counts) will be deleted. This cannot be undone.</string>
+    <string name="history_clear_title">Clear history</string>
+    <string name="history_cleared">History cleared</string>
+    <string name="history_empty">No history yet</string>
+</resources>

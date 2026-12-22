@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history">سجل التشغيل</string>
+    <string name="history_clear_text">سيُحذف سجل التشغيل بالكامل (المواضع المحفوظة وعدد مرات التشغيل). لا يمكن التراجع.</string>
+    <string name="history_clear_title">مسح السجل</string>
+    <string name="history_cleared">تم مسح السجل</string>
+    <string name="history_empty">لا يوجد سجل بعد</string>
+</resources>

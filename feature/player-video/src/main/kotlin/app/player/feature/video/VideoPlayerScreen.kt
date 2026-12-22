@@ -1,0 +1,429 @@
+package app.player.feature.video
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import app.player.ui.theme.*
+import app.player.core.android.gates.PlayerMediaSnapshotProvider
+import app.player.core.model.SubtitleStyle
+import app.player.core.model.VideoPrefs
+import app.player.playback.client.PlayerConnection
+import app.player.playback.client.setSubtitleDelay
+import app.player.playback.client.attachExternalSubtitle
+import app.player.playback.client.setExternalVisible
+import app.player.core.suspendCatching
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+
+internal enum class BackPressOutcome { Unlock, LeavePlayer }
+
+internal fun backPressOutcome(locked: Boolean): BackPressOutcome =
+    if (locked) BackPressOutcome.Unlock else BackPressOutcome.LeavePlayer
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+fun VideoPlayerScreen(
+    conn: PlayerConnection,
+    onBack: () -> Unit,
+    deps: app.player.feature.video.VideoPlayerDeps,
+
+    onMessage: (Int) -> Unit = {}
+) {
+    val context = LocalContext.current
+    val activity = context as? android.app.Activity
+
+    val bridge = remember(context, activity) { AndroidVideoSystemBridge(context, activity) }
+
+    val vm: VideoPlayerViewModel = viewModel(factory = deps.viewModelFactory)
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val subs by vm.subs.collectAsStateWithLifecycle()
+
+    val title by conn.title.collectAsStateWithLifecycle()
+    val isPlaying by conn.isPlaying.collectAsStateWithLifecycle()
+    val duration by conn.durationMs.collectAsStateWithLifecycle()
+    val speed by conn.speed.collectAsStateWithLifecycle()
+    val videoSize by conn.videoSize.collectAsStateWithLifecycle()
+
+    val videoBackgroundAudio by vm.videoBackgroundAudio.collectAsStateWithLifecycle()
+
+    val connectFailed by conn.connectFailed.collectAsStateWithLifecycle()
+
+    val isConnected by conn.isConnected.collectAsStateWithLifecycle()
+    val isBufferingOrIdle by conn.isBufferingOrIdle.collectAsStateWithLifecycle()
+
+    var controlsVisible by remember { mutableStateOf(true) }
+    var locked by rememberSaveable { mutableStateOf(false) }
+
+    val sheets = rememberVideoSheetsState()
+    var showMenu by remember { mutableStateOf(false) }
+
+    val currentKey by conn.currentKey.collectAsStateWithLifecycle()
+    val currentKeyNow by rememberUpdatedState(currentKey)
+
+    DisposableEffect(vm) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true) {
+                vm.flushPendingPrefs()
+            }
+        }
+    }
+
+    val subBottomState = remember { derivedStateOf { ui.subBottom } }
+    val brightnessState = remember { derivedStateOf { ui.brightness } }
+
+    fun applyDelay(requestedUs: Long) {
+        // Same +/-5 s bound as the global delay in Settings.
+        val us = requestedUs.coerceIn(-5_000_000L, 5_000_000L)
+        vm.applyDelay(us)
+
+        conn.launchDurable { conn.setSubtitleDelay(us) }
+    }
+
+    LaunchedEffect(currentKey) {
+        val key = currentKey ?: return@LaunchedEffect
+
+        if (conn.mediaType.value != 1) return@LaunchedEffect
+        val load = vm.onMediaKeyChanged(key, conn.title.value)
+
+        conn.setSubtitleDelay(load.delayUs)
+        conn.setEmbeddedSubtitles(
+            enabled = !(load.prefs.subEnabled == false && load.prefs.extSubUri == null),
+            hadOverrides = true
+        )
+
+        load.prefs.extSubUri?.let { saved ->
+            val ok = suspendCatching {
+                conn.attachExternalSubtitle(android.net.Uri.parse(saved), announce = false)
+            }.getOrDefault(false)
+            if (!ok) vm.onSavedExternalFailed()
+            else if (load.prefs.subEnabled == false) conn.setExternalVisible(false)
+        }
+
+        if (load.autoSubtitle != null && currentKeyNow == key && vm.subs.value.extSubUri == null) {
+            conn.attachExternalSubtitle(load.autoSubtitle.first, load.autoSubtitle.second, announce = false)
+        }
+    }
+
+    val tracksNow by conn.currentTracks.collectAsStateWithLifecycle()
+    LaunchedEffect(ui.loadedKey, tracksNow) {
+        val key = ui.loadedKey ?: return@LaunchedEffect
+        if (!vm.trackApplyGate(key)) return@LaunchedEffect
+        val wanted = vm.wantedSubTrack() ?: run { vm.markTrackApplied(); return@LaunchedEffect }
+        if (conn.selectSubtitleTrackByKey(wanted)) {
+            vm.markTrackApplied()
+        }
+    }
+
+    LaunchedEffect(conn) {
+        conn.durableChoiceEvents.collect { (k, durable) ->
+            vm.onDurableChoicePersisted(k, durable)
+        }
+    }
+
+    LaunchedEffect(ui.userBottom) {
+        val v = ui.userBottom ?: return@LaunchedEffect
+        vm.debouncedSetLastSubBottom(v)
+    }
+
+    LaunchedEffect(
+        ui.subBottom, ui.rotateMode, ui.aspectMode, ui.brightness,
+        subs.subEnabled, subs.subDelayPerVideo, subs.subSize, subs.subColor,
+        subs.extSubUri, subs.subTrack
+    ) {
+        val key = currentKey
+        if (key != null && ui.loadedKey == key) {
+            val current = VideoPrefs(
+                0L, ui.subBottom, ui.rotateMode, ui.aspectMode, ui.brightness,
+                subs.subEnabled, subs.subDelayPerVideo, subs.subSize, subs.subColor,
+                subs.extSubUri, subs.subTrack,
+
+                0L
+            )
+
+            // Normalized baseline: ignore deprecated delayUs and the auto-filled default subBottom.
+            @Suppress("DEPRECATION")
+            val baseline = ui.loadedPrefs?.let { lp ->
+                lp.copy(
+                    delayUs = 0L,
+                    modifiedAt = 0L,
+                    subBottom = if (lp.subBottom == null && ui.userBottom == null) ui.subBottom
+                    else lp.subBottom
+                )
+            }
+            if (current != baseline) {
+
+                vm.offerAutoSave(key, current)
+            }
+        }
+    }
+
+    val globalStyle by vm.globalSubtitleStyle.collectAsStateWithLifecycle()
+    val subtitleStyle = globalStyle.copy(
+        sizeFraction = subs.subSize ?: globalStyle.sizeFraction,
+        textColor = subs.subColor ?: globalStyle.textColor
+    )
+
+    var boxTopInWindow by remember { mutableStateOf(0f) }
+
+    val subtitleViewRef = remember { mutableStateOf<OutlineSubtitleView?>(null) }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+
+    val bottomState = remember { mutableFloatStateOf(0f) }
+    val inPip by deps.pip.inPip.collectAsStateWithLifecycle()
+    SubtitleBottomTracker(
+        subBottom = subBottomState,
+        boxSize = boxSize,
+        style = subtitleStyle,
+        videoSize = videoSize,
+        aspectMode = ui.aspectMode,
+        inPip = inPip,
+        out = bottomState
+    )
+    val hasCuesState = SubtitleOverlaySync(conn, subtitleViewRef)
+
+    val anySheetOpen = sheets.subs || sheets.online || sheets.audio || sheets.delay || sheets.style ||
+            sheets.speed || sheets.aspect || sheets.rotate || sheets.info || showMenu
+
+    val anySheetOpenState = rememberUpdatedState(anySheetOpen)
+    val lockedState = rememberUpdatedState(locked)
+
+    // A1-D1: true while the seek bar is being scrubbed; the auto-hide timer must
+    // not fire mid-drag (it would dispose the bar and silently cancel the seek).
+    var seekDragging by remember { mutableStateOf(false) }
+    val seekDraggingState = rememberUpdatedState(seekDragging)
+
+    LaunchedEffect(controlsVisible, locked, anySheetOpen, seekDragging) {
+        if (controlsVisible && !locked && !anySheetOpen && !seekDraggingState.value) {
+            delay(3000)
+            // Re-check: a drag may have started during the delay window.
+            if (!seekDraggingState.value) controlsVisible = false
+        }
+    }
+
+    val view = LocalView.current
+
+    ImmersiveSystemBarsEffect(
+        bridge, controlsVisible, anySheetOpen, isPlaying,
+        anySheetOpenState, lockedState,
+        onControlsVisibility = { controlsVisible = it }
+    )
+    KeepScreenOnEffect(view, isPlaying)
+    ScreenOffPauseEffect(context, conn, videoBackgroundAudio)
+    OrientationEffect(bridge, ui.rotateMode)
+    BrightnessEffect(bridge, brightnessState)
+
+    val pipReceiver = deps.pipReceiverComponent(context)
+    PipEffects(bridge, context, ui.aspectMode, videoSize, isPlaying, deps.pip, pipReceiver)
+
+    val leavePlayer = {
+        if (!videoBackgroundAudio) conn.stopPlayback()
+        onBack()
+    }
+
+    BackHandler {
+        when (backPressOutcome(locked)) {
+            BackPressOutcome.Unlock -> {
+
+                locked = false
+                controlsVisible = true
+            }
+            BackPressOutcome.LeavePlayer -> leavePlayer()
+        }
+    }
+
+    val holdMode = remember { mutableIntStateOf(0) }
+    val holdSpeedSetting by vm.holdSpeed.collectAsStateWithLifecycle()
+    val holdSpeedState = rememberUpdatedState(holdSpeedSetting)
+    val gestureMode = remember { mutableIntStateOf(0) }
+    val gestureValue = remember { mutableFloatStateOf(0f) }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onSizeChanged { boxSize = it }
+            .onGloballyPositioned { boxTopInWindow = it.positionInWindow().y },
+        contentAlignment = Alignment.Center
+    ) {
+
+            VideoSurface(conn = conn, aspectMode = ui.aspectMode, inPip = inPip)
+
+            SubtitleOverlayLayer(
+                context = context,
+                videoSize = videoSize,
+                boxSize = boxSize,
+                subtitleStyle = subtitleStyle,
+                bottomState = bottomState,
+                inPip = inPip,
+                subtitleViewRef = subtitleViewRef
+            )
+
+            val holdPanGate = remember { HoldPanGate() }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .videoTapGestures(
+                        locked = locked,
+                        mediaKey = currentKey,
+                        conn = conn,
+                        holdSpeedState = holdSpeedState,
+                        holdMode = holdMode,
+                        holdGate = holdPanGate,
+                        onToggleControls = { controlsVisible = !controlsVisible }
+                    )
+                    .videoPanGestures(
+                        locked = locked,
+                        // A1-D2: keyed to the media key so an in-progress brightness/
+                        // volume/subtitle drag is cancelled when the item changes and
+                        // can never persist gesture values onto the NEW item's prefs.
+                        mediaKey = currentKey,
+                        bridge = bridge,
+                        subtitleViewRef = subtitleViewRef,
+                        bottomState = bottomState,
+                        hasCuesState = hasCuesState,
+                        brightnessState = brightnessState,
+                        boxTopInWindow = boxTopInWindow,
+                        gestureMode = gestureMode,
+                        gestureValue = gestureValue,
+                        holdGate = holdPanGate,
+                        onBrightness = { vm.setBrightness(it) },
+                        onSubBottom = { vm.setSubBottom(it); vm.setUserBottom(it) }
+                    )
+            )
+
+            GestureHints(holdMode, gestureMode, gestureValue, holdSpeedState)
+
+            val playerStarting = (!isConnected || isBufferingOrIdle) && !connectFailed
+            if (playerStarting && !inPip) {
+                CircularProgressIndicator(
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(40.dp)
+                )
+            }
+
+            if (locked && !inPip) {
+                VideoLockLayer(
+                    onUnlock = { locked = false },
+                    modifier = Modifier.align(Alignment.TopEnd)
+                )
+            }
+
+            if (controlsVisible && !locked && !inPip) {
+                Column(Modifier.fillMaxSize()) {
+
+                    VideoTopBar(
+                        title = title,
+                        showMenu = showMenu,
+                        onShowMenu = { showMenu = it },
+                        speedValue = speed,
+                        videoBackgroundAudio = videoBackgroundAudio,
+                        onBack = leavePlayer,
+                        onToggleVideoBackgroundAudio = {
+                            vm.setVideoBackgroundAudio(!videoBackgroundAudio)
+                        },
+                        onEnterPip = { enterPipMode(bridge, context, deps.pip, isPlaying, pipReceiver) },
+                        onLock = { locked = true; controlsVisible = true },
+                        onOpenSheet = { it(sheets) }
+                    )
+
+                    Spacer(Modifier.weight(1f))
+
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        VideoControlsBar(
+                            conn = conn,
+                            onSeekDraggingChange = { seekDragging = it }
+                        )
+                    }
+                }
+            }
+        }
+
+    val onlineSessionFor: (String, String) -> OnlineSubtitleController = remember(deps, conn, vm) {
+        { videoKey, videoName ->
+            vm.onlineSessionFor(videoKey) { scope ->
+                deps.onlineSubtitleFeature.newController(
+                    videoKey = videoKey,
+                    videoName = videoName,
+                    playerSnapshot = PlayerMediaSnapshotProvider { conn.mediaSnapshot() },
+                    scope = scope
+                )
+            }
+        }
+    }
+
+    VideoSheetsHost(
+        state = sheets,
+        conn = conn,
+        title = title,
+        speed = speed,
+        durationMs = duration,
+        subtitleStyle = subtitleStyle,
+        delayUs = subs.delayUs,
+        aspectMode = ui.aspectMode,
+        rotateMode = ui.rotateMode,
+        onApplyDelay = { applyDelay(it) },
+        onSetAspect = { vm.setAspect(it) },
+        onSetRotate = { vm.setRotate(it) },
+        onSetSubBottom = { vm.setSubBottom(it); vm.setUserBottom(it) },
+        onlineSessionFor = onlineSessionFor,
+        releaseOnlineSession = vm::releaseOnlineSession,
+        clearOnlineSessions = vm::clearOnlineSessions,
+        onSetDefaultSpeed = { value -> vm.setDefaultSpeed(value) },
+        onSetGlobalStyle = { style ->
+            vm.setSubtitleStyle(style)
+        },
+        onSubEnabledChanged = { vm.setSubEnabled(it) },
+
+        onSubTrackPicked = { vm.onEmbeddedTrackPicked(it) },
+
+        onSubAttached = { vm.onExternalSubAttached() },
+        onSaveStyleForVideo = { style ->
+
+            vm.onStyleSavedForVideo(style)
+            vm.setSubtitleStyle(
+                globalStyle.copy(
+                    outlineFraction = style.outlineFraction,
+                    outlineColor = style.outlineColor,
+                    ignoreEmbedded = style.ignoreEmbedded
+                )
+            )
+        },
+
+        onMessage = onMessage
+    )
+}

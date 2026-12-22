@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about">حول التطبيق</string>
+    <string name="about_license_note">‏FFmpeg 6.0 مرخّص بموجب LGPL-2.1+؛ نص الترخيص مضمَّن في التطبيق ويمكن قراءته كاملاً من زر «عرض» بجانب FFmpeg. مكوّن NextLib (بما فيه مكتبات FFmpeg المعاد بناؤها) مرخّص بموجب GPL-3.0، وشفرته المصدرية المقابلة متاحة عند الطلب من العنوان أدناه.</string>
+    <string name="about_source_offer_text">الشفرة المصدرية الكاملة المقابلة لهذه النسخة متاحة عند طلبها من: %1$s</string>
+    <string name="about_source_offer_title">الشفرة المصدرية المقابلة (GPL-3.0)</string>
+    <string name="about_source_offer_url">https://github.com/Heaventheif/mp</string>
+    <string name="about_third_party">مكونات الطرف الثالث</string>
+    <string name="app_name">FS MEDIA</string>
+    <string name="lgpl_viewer_title">رخصة GNU LGPL-2.1 (النص الكامل)</string>
+    <string name="license_androidx">AndroidX و Media3 و Compose</string>
+    <string name="license_dav1d">dav1d</string>
+    <string name="license_ffmpeg">FFmpeg 6.0 (الصوت والصورة)</string>
+    <string name="license_nextlib">NextLib (وسائط FFmpeg)</string>
+    <string name="license_libvpx">libvpx</string>
+    <string name="license_signalsmith">Signalsmith Stretch/Linear</string>
+    <string name="license_view">عرض</string>
+    <string name="version">الإصدار %1$s</string>
+</resources>

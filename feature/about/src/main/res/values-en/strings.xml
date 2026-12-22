@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about">About</string>
+    <string name="about_license_note">FFmpeg 6.0 is licensed LGPL-2.1+; the license text is bundled in the app and can be read in full via the View button next to FFmpeg. NextLib (including the rebuilt FFmpeg libraries) is licensed GPL-3.0; its corresponding source is available on request at the address below.</string>
+    <string name="about_source_offer_text">The complete corresponding source code for this build is available upon request at: %1$s</string>
+    <string name="about_source_offer_title">Corresponding source (GPL-3.0)</string>
+    <string name="about_source_offer_url">https://github.com/Heaventheif/mp</string>
+    <string name="about_third_party">Third-party components</string>
+    <string name="app_name">FS MEDIA</string>
+    <string name="lgpl_viewer_title">GNU LGPL-2.1 License (full text)</string>
+    <string name="license_androidx">AndroidX, Media3 &amp; Compose</string>
+    <string name="license_dav1d">dav1d</string>
+    <string name="license_ffmpeg">FFmpeg 6.0 (audio + video)</string>
+    <string name="license_nextlib">NextLib (FFmpeg media)</string>
+    <string name="license_libvpx">libvpx</string>
+    <string name="license_signalsmith">Signalsmith Stretch/Linear</string>
+    <string name="license_view">View</string>
+    <string name="version">Version %1$s</string>
+</resources>

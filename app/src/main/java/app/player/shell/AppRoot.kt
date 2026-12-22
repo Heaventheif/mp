@@ -1,0 +1,173 @@
+package app.player.shell
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.player.core.model.ExternalPlayResult
+import app.player.core.model.UiMedia
+import app.player.core.android.StorageAccessChecker
+import app.player.R
+import app.player.shell.contracts.RootContainer
+import app.player.core.suspendCatching
+import app.player.shell.AppPermissionsIntroDialog
+import app.player.shell.rememberAppPermissionsState
+import app.player.shell.nav.AppBackStack
+import app.player.shell.nav.AppNavHost
+import app.player.shell.nav.Screen
+
+@Composable
+fun AppRoot(
+    backStack: AppBackStack,
+    externalPlay: androidx.compose.runtime.MutableState<ExternalPlay?>,
+
+    container: RootContainer
+) {
+
+    val context = LocalContext.current
+
+    val conn = remember {
+        container.newPlayerConnection(context)
+            .also { container.rootHost.bindPlayerConnection(it) }
+    }
+
+    val mediaActions = container.mediaActionsGate()
+
+    LaunchedEffect(conn) { suspendCatching { conn.connect() } }
+    DisposableEffect(conn) {
+        onDispose {
+            container.rootHost.unbindPlayerConnection(conn)
+            conn.release()
+        }
+    }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, conn) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> conn.setUiVisible(true)
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> conn.setUiVisible(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    androidx.activity.compose.BackHandler(enabled = backStack.depth > 1) {
+        backStack.pop()
+    }
+
+    val permissions = rememberAppPermissionsState(
+        container.rootPermissions, container.rootLibrary,
+        container.appScope, container.rootDeferredScan
+    )
+
+    LaunchedEffect(Unit) {
+        container.rootDeferredScan.onUiReady()
+    }
+
+    val messages = rememberAppMessagesState(
+        conn, container.rootLibrary, container.rootTranscodeEvents,
+        container.rootPrefsImportNotice, container.appLogger
+    )
+
+    val actions = rememberMediaItemActionsState(
+        conn, mediaActions, messages,
+
+        container.appScope,
+
+        container.deleteMedia
+    )
+
+    val isConnected by conn.isConnected.collectAsStateWithLifecycle()
+    LaunchedEffect(externalPlay.value, isConnected) {
+        val request = externalPlay.value ?: return@LaunchedEffect
+
+        val playable = when (val result = request.result) {
+
+            ExternalPlayResult.RemoteBlocked -> {
+                messages.showMessage(R.string.error_remote_media, request.name)
+                externalPlay.value = null
+                return@LaunchedEffect
+            }
+
+            ExternalPlayResult.Unknown -> {
+                messages.showMessage(R.string.unsupported_file, request.name)
+                externalPlay.value = null
+                return@LaunchedEffect
+            }
+
+            ExternalPlayResult.NoAccess -> {
+                messages.showMessage(R.string.error_access)
+                if (!StorageAccessChecker.hasAnyMediaPermission(context)) {
+                    permissions.requestPermissions()
+                }
+                externalPlay.value = null
+                return@LaunchedEffect
+            }
+
+            is ExternalPlayResult.Playable -> result
+        }
+
+        val target = if (playable.type.isVideo) Screen.VideoPlayer else Screen.AudioPlayer
+
+        while (backStack.isFullScreenPlayer() && backStack.current != target && backStack.depth > 1) {
+            backStack.pop()
+        }
+        backStack.push(target)
+
+        if (!isConnected) return@LaunchedEffect
+
+        // Keep the request until the player accepted it: a recreated activity retries it,
+        // while a torn-down connection cancels the job and leaves it pending.
+        var accepted = false
+        val job = conn.launchDurable {
+
+            val queue = container.rootExternalQueue.folderQueue(playable.type, request.uri, request.name)
+            accepted = if (queue != null) {
+
+                val context = app.player.domain.usecase.ResolveExternalPlayUseCase
+                    .queueContext(playable.type, queue.folder, queue.volume)
+                conn.playItems(queue.items, queue.index, context.encode())
+            } else {
+                conn.playSingle(request.uri, request.name, playable.type.code)
+            }
+        } ?: return@LaunchedEffect
+        job.join()
+        if (!job.isCancelled && accepted) externalPlay.value = null
+    }
+
+    val navDeps = remember(container) {
+        app.player.shell.nav.NavHostDeps(
+            rootHost = container.rootHost,
+            appScope = container.appScope,
+            deleteMedia = container.deleteMedia,
+            videoPlayerDeps = lazy { container.videoPlayerDeps() },
+            libraryFeature = lazy { container.libraryFeature },
+            historyFeature = lazy { container.historyFeature },
+            settingsFeature = lazy { container.settingsFeature },
+            aboutFeature = lazy { container.aboutFeature },
+            audioPlayerFeature = lazy { container.audioPlayerFeature },
+            audioFxFeature = lazy { container.audioFxFeature }
+        )
+    }
+
+    AppNavHost(
+        backStack = backStack,
+        conn = conn,
+        deps = navDeps,
+        permissions = permissions,
+        actions = actions,
+        messages = messages
+    )
+
+    MediaItemActionsDialogs(actions)
+
+    AppMessagesDialogs(conn)
+
+    AppPermissionsIntroDialog(permissions)
+}

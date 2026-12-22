@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings">الإعدادات</string>
+    <string name="settings_edit">تعديل</string>
+    <string name="settings_general">عام</string>
+    <string name="settings_hold_speed">سرعة الضغط المطوّل</string>
+    <string name="settings_hold_speed_desc">اضغط مطوّلاً على يمين الشاشة للتقديم أو يسارها للتأخير بهذه السرعة</string>
+    <string name="settings_lang">اللغة</string>
+    <string name="settings_lang_ar">العربية</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_system">لغة النظام</string>
+    <string name="settings_pref_sub_lang">لغة الترجمة المفضلة</string>
+    <string name="settings_pref_sub_lang_desc">يُختار مسار الترجمة المضمّن بهذه اللغة تلقائياً عند توفره</string>
+    <string name="settings_pref_sub_none">بلا تفضيل</string>
+    <string name="settings_send_hash">إرسال بصمة الملف للمطابقة الدقيقة</string>
+    <string name="settings_send_hash_desc">تُرسل بصمة الملف (16 خانة) للخادم للمطابقة التامة — عطّلها إن لم ترغب بإرسالها</string>
+    <string name="sub_server_clear">مسح</string>
+    <string name="sub_server_desc">الصق رابط خادم الترجمة والرمز السري (X-App-Token) لاستخدامهما في «تنزيل ترجمة من الإنترنت». يُقبل https فقط.</string>
+    <string name="sub_server_hide">إخفاء</string>
+    <string name="sub_server_https_only">رابط غير صالح: يجب أن يبدأ بـ https://</string>
+    <string name="sub_server_save">حفظ</string>
+    <string name="sub_server_saved">تم حفظ إعدادات الخادم</string>
+    <string name="sub_server_saved_invalid">لم يُحفظ الرابط: الصيغة غير صالحة</string>
+    <string name="sub_server_section">الترجمات الإلكترونية</string>
+    <string name="sub_server_show">إظهار</string>
+    <string name="sub_server_token">الرمز السري (Token)</string>
+    <string name="sub_server_token_host_changed">تغيّر مضيف الخادم — أعد إدخال الرمز السري للخادم الجديد</string>
+    <string name="sub_server_token_kept">رمز محفوظ — اتركه فارغاً للإبقاء عليه</string>
+    <string name="sub_server_token_not_saved">لم يُحفظ الرمز: تعذّر التشفير الآمن على هذا الجهاز</string>
+    <string name="sub_server_url">رابط الخادم</string>
+    <string name="sub_server_url_example">https://example.onrender.com</string>
+    <string name="subtitle">الترجمة</string>
+    <string name="subtitle_style">نمط الترجمة</string>
+    <string name="value_multiplier_suffix">%s×</string>
+</resources>

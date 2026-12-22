@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play">تشغيل</string>
+    <string name="next">التالي</string>
+    <string name="previous">السابق</string>
+    <string name="cancel">إلغاء</string>
+    <string name="transcode_channel_name">تحويل الوسائط</string>
+    <string name="transcode_channel_desc">تقدم تحويل الصيغ غير المدعومة إلى صوت AAC قابل للتشغيل</string>
+    <string name="transcode_notification_title">جارٍ تجهيز الملف للتشغيل…</string>
+</resources>

@@ -1,0 +1,342 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 8,
+    "identityHash": "6fff495f2544450004daca5ea7e31ceb",
+    "entities": [
+      {
+        "tableName": "media",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `type` INTEGER NOT NULL, `uri` TEXT NOT NULL, `displayName` TEXT NOT NULL, `artist` TEXT, `sortKey` TEXT NOT NULL, `searchKey` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, `sizeBytes` INTEGER NOT NULL, `dateModifiedSec` INTEGER NOT NULL, `mime` TEXT, `volume` TEXT NOT NULL, `source` INTEGER NOT NULL, `folderPath` TEXT NOT NULL DEFAULT '', `contentHash` TEXT, `dupKey` TEXT, `available` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        "fields": [
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uri",
+            "columnName": "uri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "artist",
+            "columnName": "artist",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sortKey",
+            "columnName": "sortKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "searchKey",
+            "columnName": "searchKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationMs",
+            "columnName": "durationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sizeBytes",
+            "columnName": "sizeBytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateModifiedSec",
+            "columnName": "dateModifiedSec",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mime",
+            "columnName": "mime",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "volume",
+            "columnName": "volume",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "folderPath",
+            "columnName": "folderPath",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "contentHash",
+            "columnName": "contentHash",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "dupKey",
+            "columnName": "dupKey",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "available",
+            "columnName": "available",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_media_type_sortKey",
+            "unique": false,
+            "columnNames": [
+              "type",
+              "sortKey"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_type_sortKey` ON `${TABLE_NAME}` (`type`, `sortKey`)"
+          },
+          {
+            "name": "index_media_type_dateModifiedSec",
+            "unique": false,
+            "columnNames": [
+              "type",
+              "dateModifiedSec"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_type_dateModifiedSec` ON `${TABLE_NAME}` (`type`, `dateModifiedSec`)"
+          },
+          {
+            "name": "index_media_type_sizeBytes",
+            "unique": false,
+            "columnNames": [
+              "type",
+              "sizeBytes"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_type_sizeBytes` ON `${TABLE_NAME}` (`type`, `sizeBytes`)"
+          },
+          {
+            "name": "index_media_type_durationMs",
+            "unique": false,
+            "columnNames": [
+              "type",
+              "durationMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_type_durationMs` ON `${TABLE_NAME}` (`type`, `durationMs`)"
+          },
+          {
+            "name": "index_media_type_folderPath",
+            "unique": false,
+            "columnNames": [
+              "type",
+              "folderPath"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_type_folderPath` ON `${TABLE_NAME}` (`type`, `folderPath`)"
+          },
+          {
+            "name": "index_media_dupKey",
+            "unique": false,
+            "columnNames": [
+              "dupKey"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_dupKey` ON `${TABLE_NAME}` (`dupKey`)"
+          },
+          {
+            "name": "index_media_type_available_sortKey",
+            "unique": false,
+            "columnNames": [
+              "type",
+              "available",
+              "sortKey"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_type_available_sortKey` ON `${TABLE_NAME}` (`type`, `available`, `sortKey`)"
+          },
+          {
+            "name": "index_media_source_volume",
+            "unique": false,
+            "columnNames": [
+              "source",
+              "volume"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_source_volume` ON `${TABLE_NAME}` (`source`, `volume`)"
+          }
+        ]
+      },
+      {
+        "tableName": "playback_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`mediaKey` TEXT NOT NULL, `positionMs` INTEGER NOT NULL, `speed` REAL NOT NULL, `lastPlayedAt` INTEGER NOT NULL, `playCount` INTEGER NOT NULL, PRIMARY KEY(`mediaKey`))",
+        "fields": [
+          {
+            "fieldPath": "mediaKey",
+            "columnName": "mediaKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "positionMs",
+            "columnName": "positionMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "speed",
+            "columnName": "speed",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastPlayedAt",
+            "columnName": "lastPlayedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "playCount",
+            "columnName": "playCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "mediaKey"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_playback_state_lastPlayedAt",
+            "unique": false,
+            "columnNames": [
+              "lastPlayedAt"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_playback_state_lastPlayedAt` ON `${TABLE_NAME}` (`lastPlayedAt`)"
+          }
+        ]
+      },
+      {
+        "tableName": "video_prefs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`mediaKey` TEXT NOT NULL, `delayUs` INTEGER NOT NULL, `subBottom` REAL, `rotate` INTEGER NOT NULL, `aspect` INTEGER NOT NULL, `brightness` REAL NOT NULL, `subEnabled` INTEGER, `subDelayUs` INTEGER, `subSize` REAL, `subColor` INTEGER, `extSubUri` TEXT, `subTrack` TEXT, `modifiedAt` INTEGER NOT NULL, PRIMARY KEY(`mediaKey`))",
+        "fields": [
+          {
+            "fieldPath": "mediaKey",
+            "columnName": "mediaKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "delayUs",
+            "columnName": "delayUs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subBottom",
+            "columnName": "subBottom",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "rotate",
+            "columnName": "rotate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aspect",
+            "columnName": "aspect",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "brightness",
+            "columnName": "brightness",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subEnabled",
+            "columnName": "subEnabled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "subDelayUs",
+            "columnName": "subDelayUs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "subSize",
+            "columnName": "subSize",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "subColor",
+            "columnName": "subColor",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "extSubUri",
+            "columnName": "extSubUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "subTrack",
+            "columnName": "subTrack",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "modifiedAt",
+            "columnName": "modifiedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "mediaKey"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6fff495f2544450004daca5ea7e31ceb')"
+    ]
+  }
+}

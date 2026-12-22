@@ -1,0 +1,273 @@
+package app.player.media.subtitle
+
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserException
+import org.xmlpull.v1.XmlPullParserFactory
+import java.io.StringReader
+
+object ExternalSubtitle {
+
+    data class Entry(val startMs: Long, val endMs: Long, val text: String)
+
+    internal const val DEFAULT_TTML_TICK_RATE = 1.0
+    private const val MAX_TTML_ENTRIES = 50_000
+    private const val MAX_TTML_CUE_CHARS = 8_192
+
+    private val TIME_LINE = Regex(
+        """(\d{1,3}:)?(\d{1,2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,3}:)?(\d{1,2}):(\d{2})[,.](\d{1,3})"""
+    )
+    private val ISO_DURATION = Regex("""PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?""")
+    // Also strips WebVTT inline cue timestamps such as <00:01:23.456>.
+    private val TAGS = Regex(
+        """</?[a-zA-Z][^>]*>|\{\\[^}]*\}|<(?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3}>"""
+    )
+    private val XML_DECL = Regex("""<\?xml|<tt\b|<tt:tt\b""", RegexOption.IGNORE_CASE)
+
+    fun parse(raw: String, onError: ((Exception) -> Unit)? = null): List<Entry> {
+        val text = raw.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
+
+        val isVtt = text.startsWith("WEBVTT", ignoreCase = true)
+        val list = when {
+            looksLikeTtml(text) -> parseTtml(text, onError)
+            text.contains("[Events]") || text.contains("[Script Info]") ||
+                text.lineSequence().any { it.trimStart().startsWith("Dialogue:", ignoreCase = true) } -> parseAss(text)
+            else -> parseTimed(text, isVtt)
+        }
+        return list.sortedBy { it.startMs }
+    }
+
+    private fun looksLikeTtml(text: String): Boolean =
+        XML_DECL.containsMatchIn(text) && text.contains("<p", ignoreCase = true)
+
+    private fun ms(h: String?, m: String, s: String, frac: String): Long {
+        val hours = h?.trimEnd(':')?.toLongOrNull() ?: 0L
+        val millis = frac.padEnd(3, '0').take(3).toLong()
+        return ((hours * 60 + m.toLong()) * 60 + s.toLong()) * 1000 + millis
+    }
+
+    private fun clean(s: String): String =
+        s.replace(TAGS, "")
+            .replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", "\"").replace("&apos;", "'")
+            .replace("&#39;", "'").replace("&#34;", "\"")
+            .replace("&amp;", "&")
+            .lines().joinToString("\n") { it.trim() }.trim()
+
+    private fun cleanTtml(s: String): String =
+        s.lines().joinToString("\n") { it.trim().replace(Regex("[ \\t]+"), " ") }.trim()
+
+    private fun parseTimed(text: String, isVtt: Boolean): List<Entry> {
+        val out = ArrayList<Entry>()
+        for (block in text.split(Regex("\n[ \t]*\n+"))) {
+
+            if (isVtt && (
+                    block.startsWith("NOTE", ignoreCase = true) ||
+                    block.startsWith("STYLE", ignoreCase = true) ||
+                    block.startsWith("REGION", ignoreCase = true)
+                    )
+            ) continue
+            val lines = block.split('\n')
+            val idx = lines.indexOfFirst { it.contains("-->") }
+            if (idx < 0) continue
+            val m = TIME_LINE.find(lines[idx]) ?: continue
+            val g = m.groupValues
+            val start = ms(g[1].ifEmpty { null }, g[2], g[3], g[4])
+            val end = ms(g[5].ifEmpty { null }, g[6], g[7], g[8])
+            val body = clean(lines.drop(idx + 1).joinToString("\n"))
+            if (body.isNotEmpty() && end > start) out.add(Entry(start, end, body))
+        }
+        return out
+    }
+
+    private fun assTime(s: String): Long? {
+        val p = s.trim().split(':', '.')
+        if (p.size != 4) return null
+        val h = p[0].toLongOrNull() ?: return null
+        val m = p[1].toLongOrNull() ?: return null
+        val sec = p[2].toLongOrNull() ?: return null
+        val cs = p[3].padEnd(2, '0').take(2).toLongOrNull() ?: return null
+        return ((h * 60 + m) * 60 + sec) * 1000 + cs * 10
+    }
+
+    private fun parseAss(text: String): List<Entry> {
+        val out = ArrayList<Entry>()
+        var iStart = 1; var iEnd = 2; var iText = 9; var fields = 10
+        for (line in text.split('\n')) {
+            val l = line.trim()
+            if (l.startsWith("Format:", true) && l.contains("Start", true) && l.contains("Text", true)) {
+                val cols = l.substringAfter(':').split(',').map { it.trim().lowercase() }
+                iStart = cols.indexOf("start"); iEnd = cols.indexOf("end")
+                iText = cols.indexOf("text"); fields = cols.size
+            } else if (l.startsWith("Dialogue:", true)) {
+                val parts = l.substringAfter(':').trimStart().split(',', limit = fields)
+                if (parts.size < fields || iStart < 0 || iEnd < 0 || iText < 0) continue
+                val s = assTime(parts[iStart]) ?: continue
+                val e = assTime(parts[iEnd]) ?: continue
+                val body = clean(parts[iText].replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " "))
+                if (body.isNotEmpty() && e > s) out.add(Entry(s, e, body))
+            }
+        }
+        return out
+    }
+
+    private fun ttmlTime(s: String, tickRate: Double = DEFAULT_TTML_TICK_RATE): Long? {
+        ISO_DURATION.matchEntire(s.trim())?.let { m ->
+            val g = m.groupValues
+            if (g[1].isEmpty() && g[2].isEmpty() && g[3].isEmpty()) return null
+            val h = g[1].toLongOrNull() ?: 0L
+            val min = g[2].toLongOrNull() ?: 0L
+            val sec = g[3].toDoubleOrNull() ?: 0.0
+            return (h * 3_600_000) + (min * 60_000) + (sec * 1000).toLong()
+        }
+        val t = s.trim().removePrefix("PT")
+        val colon = Regex("""(\d+):(\d{1,2})(?::(\d{1,2})(?:[.,](\d{1,3}))?)?""")
+        colon.matchEntire(t)?.let { m ->
+            val g = m.groupValues
+            val h = g[1].toLong()
+            val min = g[2].toLong()
+            val sec = g[3].takeIf { it.isNotEmpty() }?.toLong() ?: 0L
+            val ms = g[4].takeIf { it.isNotEmpty() }?.padEnd(3, '0')?.take(3)?.toLong() ?: 0L
+            return ((h * 60 + min) * 60 + sec) * 1000 + ms
+        }
+
+        val ticks = Regex("""(\d+(?:\.\d+)?)(ms|s|t|h|m)?""", RegexOption.IGNORE_CASE)
+        ticks.matchEntire(t)?.let { m ->
+            val v = m.groupValues[1].toDoubleOrNull() ?: return null
+            return when (m.groupValues[2].lowercase()) {
+                "ms" -> v.toLong()
+                "s", "" -> (v * 1000).toLong()
+                "h" -> (v * 3_600_000).toLong()
+                "m" -> (v * 60_000).toLong()
+                "t" -> if (tickRate > 0.0) (v * 1000.0 / tickRate).toLong() else null
+                else -> null
+            }
+        }
+        return null
+    }
+
+    private fun parseTtml(text: String, onError: ((Exception) -> Unit)? = null): List<Entry> {
+        val out = ArrayList<Entry>()
+        var tickRate = DEFAULT_TTML_TICK_RATE
+        try {
+            val xp = XmlPullParserFactory.newInstance().newPullParser()
+            // Subtitle files are untrusted: never resolve DTD-declared entities.
+            runCatching { xp.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_DOCDECL, false) }
+            xp.setInput(StringReader(text))
+            var inP = false
+            var pStart = 0L
+            var pEnd = 0L
+            val sb = StringBuilder()
+            var event = xp.eventType
+            while (event != XmlPullParser.END_DOCUMENT) {
+                when (event) {
+                    XmlPullParser.START_TAG -> {
+                        val tag = xp.name.lowercase()
+                        if (tag == "tt") {
+                            tickRate = attr(xp, "tickRate")?.toDoubleOrNull()
+                                ?.takeIf { it.isFinite() && it > 0.0 }
+                                ?: DEFAULT_TTML_TICK_RATE
+                        } else if (tag == "p") {
+                            if (out.size >= MAX_TTML_ENTRIES) break
+                            inP = true
+                            sb.setLength(0)
+                            val begin = attr(xp, "begin")?.let { ttmlTime(it, tickRate) }
+                            if (begin == null) {
+
+                                inP = false
+                            } else {
+                                pStart = begin
+                                pEnd = attr(xp, "end")?.let { ttmlTime(it, tickRate) }
+                                    ?: attr(xp, "dur")?.let { ttmlTime(it, tickRate) }
+                                        ?.let { begin + it }
+
+                                    ?: pStart
+                            }
+                        } else if (inP && tag == "br" && sb.length < MAX_TTML_CUE_CHARS) {
+                            sb.append('\n')
+                        }
+
+                    }
+
+                    XmlPullParser.TEXT, XmlPullParser.CDSECT -> if (inP && sb.length < MAX_TTML_CUE_CHARS) {
+                        val chunk = xp.text ?: ""
+                        val remaining = MAX_TTML_CUE_CHARS - sb.length
+                        if (chunk.length <= remaining) sb.append(chunk)
+                        else sb.append(chunk, 0, remaining)
+                    }
+
+                    XmlPullParser.END_TAG -> {
+                        if (xp.name.lowercase() == "p") {
+                            if (inP && pEnd > pStart) {
+                                val t = cleanTtml(sb.toString())
+                                if (t.isNotEmpty() && out.size < MAX_TTML_ENTRIES) {
+                                    out.add(Entry(pStart, pEnd, t))
+                                }
+                            }
+                            inP = false
+                        }
+                    }
+                }
+                event = xp.next()
+            }
+        } catch (e: XmlPullParserException) {
+            onError?.invoke(e)
+        } catch (e: Exception) {
+            onError?.invoke(e)
+        }
+        return out
+    }
+
+    private fun attr(xp: XmlPullParser, name: String): String? {
+        for (i in 0 until xp.attributeCount) {
+            val raw = xp.getAttributeName(i)
+            if (raw.substringAfter(':').equals(name, ignoreCase = true)) {
+                return xp.getAttributeValue(i)
+            }
+        }
+        return null
+    }
+
+    private class Index(val list: List<Entry>, val maxEndPrefix: LongArray)
+
+    @Volatile
+    private var index: Index? = null
+
+    private fun indexFor(list: List<Entry>): Index {
+        index?.let { if (it.list === list) return it }
+        val prefix = LongArray(list.size)
+        var m = Long.MIN_VALUE
+        for (i in list.indices) {
+            if (list[i].endMs > m) m = list[i].endMs
+            prefix[i] = m
+        }
+        return Index(list, prefix).also { index = it }
+    }
+
+    fun activeAt(list: List<Entry>, posMs: Long): String? {
+        if (list.isEmpty() || posMs < 0) return null
+        var lo = 0; var hi = list.size - 1; var last = -1
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            if (list[mid].startMs <= posMs) { last = mid; lo = mid + 1 } else hi = mid - 1
+        }
+        if (last < 0) return null
+        val prefix = indexFor(list).maxEndPrefix
+        // Scan backward; stop once no earlier cue can still be active.
+        var first: String? = null
+        var more: ArrayList<String>? = null
+        var i = last
+        while (i >= 0 && prefix[i] > posMs) {
+            if (list[i].endMs > posMs) {
+                val t = list[i].text
+                if (first == null) first = t
+                else (more ?: ArrayList<String>().also { more = it }).add(t)
+            }
+            i--
+        }
+        val rest = more ?: return first
+        // Collected in descending order; emit ascending like before.
+        rest.add(0, first!!)
+        rest.reverse()
+        return rest.joinToString("\n")
+    }
+}

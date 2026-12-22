@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FS MEDIA</string>
+
+    <string name="about">حول التطبيق</string>
+    <string name="version">الإصدار %1$s</string>
+
+
+    <string name="about_third_party">مكونات الطرف الثالث</string>
+    <string name="license_ffmpeg">FFmpeg 6.0 (الصوت والصورة)</string>
+    <string name="license_libvpx">libvpx</string>
+    <string name="license_dav1d">dav1d</string>
+    <string name="license_signalsmith">Signalsmith Stretch/Linear</string>
+    <string name="license_androidx">AndroidX و Media3 و Compose</string>
+    <string name="about_license_note">‏FFmpeg 6.0 مرخّص بموجب LGPL-2.1+؛ نص الترخيص مضمَّن في التطبيق ويمكن قراءته كاملاً من زر «عرض» بجانب FFmpeg. مكون NextLib (بما فيه مكتبات FFmpeg المعاد بناءها) مرخّص بموجب GPL-3.0، وشفرته المصدرية المقابلة متاحة عند الطلب من العنوان أدناه.</string>
+    <string name="about_source_offer_title">الشفرة المصدرية المقابلة (GPL-3.0)</string>
+    <string name="about_source_offer_text">الشفرة المصدرية الكاملة المقابلة لهذه النسخة متاحة عند طلبها من: %1$s</string>
+    <string name="about_source_offer_url">https://github.com/Heaventheif/mp</string>
+
+    <string name="license_view">عرض</string>
+    <string name="lgpl_viewer_title">رخصة GNU LGPL-2.1 (النص الكامل)</string>
+
+
+    <string name="section_audio">الصوتيات</string>
+    <string name="section_video">الفيديوهات</string>
+    <string name="history">سجل التشغيل</string>
+    <string name="settings">الإعدادات</string>
+
+
+    <string name="search_hint">ابحث باسم الملف…</string>
+    <string name="no_media">لا توجد ملفات وسائط</string>
+    <string name="loading_list">جارٍ تحميل القائمة</string>
+    <string name="no_results">لا نتائج مطابقة</string>
+
+    <string name="close">إغلاق البحث</string>
+    <string name="all_files">كل الملفات</string>
+    <string name="folder_root">الذاكرة الداخلية</string>
+    <string name="items_count">%1$d عنصر</string>
+
+    <string name="sort">الترتيب</string>
+    <string name="sort_name">الاسم</string>
+    <string name="sort_date">التاريخ</string>
+    <string name="sort_size">الحجم</string>
+    <string name="sort_duration">المدة</string>
+    <string name="sort_asc">تصاعدي</string>
+    <string name="sort_desc">تنازلي</string>
+
+    <string name="duplicates">مكررات محتملة: %1$d</string>
+
+    <string name="volume_sd">بطاقة SD</string>
+    <string name="more">المزيد</string>
+
+
+    <string name="action_play">تشغيل</string>
+    <string name="action_play_next">تشغيل التالي</string>
+    <string name="action_delete">حذف الملف</string>
+    <string name="action_info">معلومات الملف</string>
+    <string name="action_share">مشاركة الملف</string>
+    <string name="action_rename">إعادة تسمية الملف</string>
+
+
+    <string name="rename_title">إعادة تسمية الملف</string>
+    <string name="rename_label">اسم الملف الجديد</string>
+    <string name="rename_done">تمت إعادة التسمية إلى «%1$s»</string>
+    <string name="player_connect_failed">تعذّر الاتصال بالمشغّل</string>
+    <string name="player_reconnect">إعادة الاتصال</string>
+    <string name="play_start_failed">تعذّر بدء التشغيل الآن — انتظر اكتمال تهيئة المشغّل ثم أعد المحاولة</string>
+    <string name="rename_failed">تعذّرت إعادة تسمية الملف</string>
+    <string name="rename_same_name">الاسم الجديد مطابق للاسم الحالي</string>
+    <string name="rename_bad_name">الاسم غير صالح — تجنّب / و \\ والاسم الفارغ</string>
+
+
+    <string name="delete_title">حذف الملف؟</string>
+    <string name="delete_text">سيُحذف «%1$s» نهائياً من الجهاز. لا يمكن التراجع.</string>
+    <string name="delete_path_hint">النسخة التي ستُحذف: %1$s</string>
+    <string name="delete_many_copies_hint">بعض التحديدات تجمع نسخاً مكررة مخفية. وسّع «إظهار النسخ المكررة» أولاً لتعرف أي مسارات ستُحذف.</string>
+    <string name="delete_failed">تعذر حذف الملف</string>
+
+
+    <string name="info_name">الاسم</string>
+    <string name="info_path">المسار</string>
+    <string name="info_type">النوع</string>
+    <string name="info_size">الحجم</string>
+    <string name="info_duration">المدة</string>
+    <string name="info_resolution">الدقة</string>
+    <string name="info_codec">الترميز</string>
+    <string name="info_added">آخر تعديل</string>
+    <string name="unknown">مجهول</string>
+    <string name="audio">صوت</string>
+    <string name="video">فيديو</string>
+
+
+    <string name="perm_title">الوصول إلى كل الملفات</string>
+    <string name="perm_text">يحتاج التطبيق إلى إذن «الوصول إلى كل الملفات» لعرض مكتبتك وقراءة ملفات الترجمة المجاورة للفيديو تلقائياً. يُستخدم الوصول على جهازك فقط.</string>
+    <string name="perm_grant">منح الإذن</string>
+    <string name="perm_denied_hint">بعض الملفات أو الوظائف لن تكون متاحة دون الإذن</string>
+    <string name="regrant">إعادة منح الإذن</string>
+
+
+    <string name="play">تشغيل</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="next">التالي</string>
+    <string name="previous">السابق</string>
+    <string name="back">رجوع</string>
+    <string name="repeat_all">تكرار الكل</string>
+    <string name="repeat_one">تكرار المقطع</string>
+    <string name="repeat_off">بدون تكرار</string>
+    <string name="shuffle">تشغيل عشوائي</string>
+    <string name="speed">سرعة التشغيل</string>
+    <string name="speed_custom">سرعة مخصصة</string>
+    <string name="speed_reset">إعادة إلى ×1</string>
+    <string name="pitch">النغمة</string>
+    <string name="start_over">البدء من البداية</string>
+
+
+    <string name="eq_title">الصوت</string>
+    <string name="eq_preset">الإعداد الجاهز</string>
+    <string name="preset_flat">عادي</string>
+    <string name="preset_bass">جهير قوي</string>
+    <string name="preset_vocal">صوت واضح</string>
+    <string name="preset_rock">روك</string>
+    <string name="preset_pop">بوب</string>
+    <string name="preset_jazz">جاز</string>
+    <string name="preset_classic">كلاسيكي</string>
+    <string name="preset_dance">رقص</string>
+    <string name="preset_hall">قاعة</string>
+    <string name="preset_custom">مخصص</string>
+    <string name="eq_bass">تعزيز الجهير</string>
+    <string name="eq_virtualizer">المؤثر المكاني</string>
+    <string name="eq_reset">استعادة الافتراضي</string>
+    <string name="eq_not_supported">غير مدعوم على هذا الجهاز</string>
+    <string name="voice_preset">شخصية الصوت</string>
+    <string name="voice_intensity">شدة الفلتر</string>
+    <string name="voice_filter_unavailable">فلتر الصوت غير متاح لهذا الملف</string>
+    <string name="voice_normal">طبيعي</string>
+    <string name="voice_manual">يدوي</string>
+    <string name="voice_monster">وحش</string>
+    <string name="voice_male_deep">رجل عميق</string>
+    <string name="voice_male">رجل</string>
+    <string name="voice_female">امرأة</string>
+    <string name="voice_female_soft">امرأة ناعمة</string>
+    <string name="voice_child">طفل</string>
+    <string name="voice_child_very">طفل صغير</string>
+    <string name="value_percent">%1$d%%</string>
+
+
+    <string name="lock">قفل اللمس</string>
+    <string name="unlock">فك القفل</string>
+    <string name="aspect">نسبة العرض</string>
+    <string name="aspect_fit">احتواء</string>
+    <string name="aspect_fill">ملء</string>
+    <string name="aspect_stretch">تمديد</string>
+    <string name="aspect_43">عرض 4:3</string>
+    <string name="drawer_video_audio">تشغيل كصوت في الخلفية</string>
+    <string name="ab_pick_b">تم تعيين A عند %1$s — اضغط مجدداً لتحديد نقطة B</string>
+    <string name="rotate">الاتجاه</string>
+    <string name="rotate_auto">تلقائي</string>
+    <string name="rotate_portrait">عمودي</string>
+    <string name="rotate_landscape">أفقي</string>
+    <string name="pip">الصورة داخل الصورة</string>
+
+
+    <string name="subtitle">الترجمة</string>
+    <string name="subtitle_load">فتح ملف ترجمة…</string>
+    <string name="subtitle_delay">توقيت الترجمة</string>
+    <string name="subtitle_delay_reset">تصفير</string>
+    <string name="subtitle_style">نمط الترجمة</string>
+    <string name="subtitle_size">حجم الخط</string>
+    <string name="subtitle_color">لون النص</string>
+    <string name="subtitle_outline_size">حجم الحدود</string>
+    <string name="subtitle_outline_color">لون الحدود</string>
+    <string name="subtitle_online">تنزيل ترجمة من الإنترنت…</string>
+    <string name="sub_online_title">ترجمات من الإنترنت</string>
+    <string name="sub_online_query_hint">اسم الفيلم أو المسلسل</string>
+    <string name="sub_online_search">بحث</string>
+    <string name="sub_online_refresh">تحديث النتائج من الخادم</string>
+    <string name="sub_online_none">لا توجد ترجمات مطابقة. عدّل الاسم وأعد البحث.</string>
+    <string name="sub_online_unnamed">ترجمة بلا اسم إصدار</string>
+    <string name="sub_online_hash_match">مطابقة دقيقة للملف</string>
+    <string name="sub_online_pick_folder">اختر مجلد الفيديو مرة واحدة لحفظ الترجمات بجانبه</string>
+    <string name="sub_online_saved_beside">حُفظت بجانب الفيديو: %1$s</string>
+    <string name="sub_online_saved_downloads">حُفظت في Downloads/Subtitles: %1$s</string>
+    <string name="sub_online_saved_cache">رُبطت مؤقتاً (تعذّر الحفظ الدائم): %1$s</string>
+    <string name="sub_online_err_not_configured">اضبط عنوان الخادم من الإعدادات ← الترجمات الإلكترونية</string>
+    <string name="sub_online_err_unauthorized">الرمز السري غير صحيح. راجع الإعدادات.</string>
+    <string name="sub_online_err_rate">طلبات كثيرة. انتظر قليلاً ثم أعد المحاولة.</string>
+    <string name="sub_online_err_quota">استُنفدت حصة التنزيل اليومية للخادم. جرّب لاحقاً.</string>
+    <string name="sub_online_err_network">تعذّر الاتصال بالخادم. تحقق من الإنترنت (قد يحتاج الخادم نحو دقيقة ليستيقظ).</string>
+
+    <string name="sub_online_err_too_large">الملف الناتج أكبر من الحد المسموح (5MB) — جرّب ملفاً أصغر.</string>
+    <string name="sub_online_err_server">حدث خطأ في الخادم. أعد المحاولة.</string>
+
+    <string name="subtitle_ignore_embedded">تجاهل التنسيق المضمّن</string>
+
+
+    <string name="sub_online_hi">لضعاف السمع</string>
+    <string name="hz_value">%1$d هرتز</string>
+    <string name="ab_point_a">A</string>
+    <string name="ab_repeat">A-B</string>
+
+    <string name="ab_range">A %1$s → B %2$s</string>
+    <string name="track_channels">%1$d قناة</string>
+    <string name="track_sample_rate">%1$s كيلوهرتز</string>
+    <string name="delay_seconds">%1$s ث</string>
+    <string name="online_badge_hash">✓ %1$s</string>
+    <string name="online_badge_rating">★ %1$s</string>
+    <string name="online_badge_downloads">⬇ %1$d</string>
+
+    <string name="sub_server_saved_invalid">لم يُحفظ الرابط: الصيغة غير صالحة</string>
+
+
+    <string name="audio_track">مسار الصوت</string>
+    <string name="audio_track_none">لا مسارات صوتية أخرى</string>
+
+
+    <string name="settings_pref_sub_lang">لغة الترجمة المفضلة</string>
+    <string name="settings_pref_sub_lang_desc">يُختار مسار الترجمة المضمّن بهذه اللغة تلقائياً عند توفره</string>
+    <string name="settings_pref_sub_none">بلا تفضيل</string>
+    <string name="settings_lang_ar">العربية</string>
+    <string name="settings_lang_en">English</string>
+
+
+    <string name="settings_send_hash">إرسال بصمة الملف للمطابقة الدقيقة</string>
+    <string name="settings_send_hash_desc">تُرسل بصمة الملف (16 خانة) للخادم للمطابقة التامة — عطّلها إن لم ترغب بإرسالها</string>
+
+
+    <string name="prefs_import_failed">تعذّر استعادة إعدادات الفيديو المحفوظة سابقاً — قد تظهر القيم الافتراضية. ستُعاد المحاولة عند فتح التطبيق مجدداً</string>
+    <string name="scan_partial">تعذّر مسح بعض مصادر المكتبة — قد تكون النتائج ناقصة</string>
+
+
+    <string name="history_empty">لا يوجد سجل بعد</string>
+    <string name="history_clear_title">مسح السجل</string>
+    <string name="history_clear_text">سيُحذف سجل التشغيل بالكامل (المواضع المحفوظة وعدد مرات التشغيل). لا يمكن التراجع.</string>
+    <string name="history_cleared">تم مسح السجل</string>
+
+
+    <string name="settings_general">عام</string>
+    <string name="settings_edit">تعديل</string>
+    <string name="settings_lang">اللغة</string>
+
+    <string name="settings_lang_system">لغة النظام</string>
+
+    <string name="progress_state_fmt">%1$s من %2$s</string>
+    <string name="settings_default_speed">السرعة الافتراضية</string>
+    <string name="audio_options">خيارات الصوت</string>
+
+
+    <string name="error_title">تعذر التشغيل</string>
+    <string name="error_format">صيغة غير مدعومة أو ملف تالف</string>
+    <string name="error_remote_media">روابط الشبكة (http/https) غير مدعومة — «%1$s» — يشغّل هذا التطبيق الوسائط المحلية فقط</string>
+    <string name="error_video_decoder">جهازك لا يدعم فك ترميز فيديو هذا الملف (مثل HEVC بعمق 10 بت). يتم تشغيل الصوت فقط. للحصول على الصورة حوّل الملف إلى H.264 بعمق 8 بت.</string>
+    <string name="error_decoder">تعذّر فك ترميز هذا الملف على هذا الجهاز. جرّب نسخة أخرى من الملف بصوت AAC وفيديو H.264.</string>
+    <string name="unsupported_title">صيغة غير مدعومة</string>
+    <string name="unsupported_video">صيغة الفيديو غير مدعومة على هذا الجهاز: %1$s</string>
+        <string name="unsupported_file">الملف «%1$s» لا يبدو ملف وسائط مدعوماً — تعذّر التحقق من محتواه</string>
+<string name="error_access">لا يمكن الوصول إلى الملف — قد يكون الإذن قد سُحب</string>
+    <string name="ok">موافق</string>
+    <string name="cancel">إلغاء</string>
+
+
+    <string name="transcode_channel_name">تحويل الوسائط</string>
+    <string name="transcode_channel_desc">تقدم تحويل الصيغ غير المدعومة إلى صوت AAC قابل للتشغيل</string>
+    <string name="transcode_notification_title">جارٍ تجهيز الملف للتشغيل…</string>
+    <string name="transcode_no_space">لا توجد مساحة كافية للتحويل — حرر بعض المساحة ثم أعد المحاولة</string>
+    <string name="delete">حذف</string>
+    <string name="save">حفظ</string>
+    <string name="menu">القائمة</string>
+    <string name="transcode_running">جارٍ تحويل الصوت غير المدعوم للتشغيل…</string>
+    <string name="transcode_failed">فشل تحويل الملف</string>
+
+    <string name="transcode_cancelled">أُلغي التحويل</string>
+    <string name="transcode_reason_timeout">استغرق التحويل وقتاً أطول من المسموح فتوقف</string>
+    <string name="transcode_reason_fgs_not_allowed">منع النظام بدء التحويل من الخلفية — افتح التطبيق وأعد المحاولة</string>
+    <string name="transcode_reason_io">تعذّرت قراءة الملف أو كتابة نتيجة التحويل</string>
+    <string name="transcode_reason_decode">تعذّر فك ترميز محتوى الملف</string>
+    <string name="transcode_reason_encode">تعذّر ترميز الصوت بصيغة قابلة للتشغيل</string>
+    <string name="transcode_reason_processing">تعذّرت معالجة أحد المسارات أثناء التحويل</string>
+    <string name="transcode_reason_write">تعذّرت كتابة ملف النتيجة</string>
+    <string name="settings_hold_speed">سرعة الضغط المطوّل</string>
+
+    <string name="value_multiplier">×%s</string>
+    <string name="value_multiplier_suffix">%s×</string>
+    <string name="subtitle_delay_minus">−0.5</string>
+    <string name="subtitle_delay_plus">+0.5</string>
+    <string name="subtitle_delay_value_fmt">%+.1fث</string>
+    <string name="speed_sheet_title">سرعة التشغيل ×%s</string>
+    <string name="sub_server_url_example">https://example.onrender.com</string>
+    <string name="settings_hold_speed_desc">اضغط مطوّلاً على يمين الشاشة للتقديم أو يسارها للتأخير بهذه السرعة</string>
+    <string name="subtitle_load_failed">تعذّر فتح ملف الترجمة</string>
+    <string name="sub_server_section">الترجمات الإلكترونية</string>
+    <string name="sub_server_desc">الصق رابط خادم الترجمة والرمز السري (X-App-Token) لاستخدامهما في «تنزيل ترجمة من الإنترنت». يُقبل https فقط.</string>
+    <string name="sub_server_url">رابط الخادم</string>
+    <string name="sub_server_token">الرمز السري (Token)</string>
+    <string name="sub_server_https_only">رابط غير صالح: يجب أن يبدأ بـ https://</string>
+    <string name="sub_server_show">إظهار</string>
+    <string name="sub_server_hide">إخفاء</string>
+    <string name="sub_server_save">حفظ</string>
+    <string name="sub_server_clear">مسح</string>
+    <string name="sub_server_saved">تم حفظ إعدادات الخادم</string>
+    <string name="sub_server_token_not_saved">لم يُحفظ الرمز: تعذّر التشفير الآمن على هذا الجهاز</string>
+    <string name="sub_server_token_kept">رمز محفوظ — اتركه فارغاً للإبقاء عليه</string>
+
+    <string name="sub_server_token_host_changed">تغيّر مضيف الخادم — أعد إدخال الرمز السري للخادم الجديد</string>
+
+    <string name="sub_online_bad_content">المحتوى المنزَّل ليس ملف ترجمة صالحاً (ربما أرشيف أو صفحة ويب)</string>
+
+    <string name="selected_count">تم تحديد %1$d</string>
+    <string name="action_select">تحديد</string>
+    <string name="select_all">تحديد الكل</string>
+    <string name="clear_selection">إلغاء التحديد</string>
+    <string name="delete_many_title">حذف %1$d ملف؟</string>
+    <string name="delete_many_text">ستُحذف الملفات المحددة نهائياً من الجهاز (وكل ملفات المجلدات المحددة). لا يمكن التراجع.</string>
+    <string name="selection_empty">لا توجد ملفات ضمن التحديد</string>
+    <string name="list_separator">"، "</string>
+
+
+</resources>

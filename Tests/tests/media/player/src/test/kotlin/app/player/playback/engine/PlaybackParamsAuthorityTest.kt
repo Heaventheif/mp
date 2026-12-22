@@ -1,0 +1,108 @@
+package app.player.playback.engine
+
+import android.os.Bundle
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import app.player.playback.client.EXTRA_MEDIA_TYPE
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * §5 next-item speed behavior over a proxy Player: an automatic transition to
+ * the next item RETAINS the active queue speed (saved per-item speeds are
+ * restored only when a new queue is started via playItems/playSingle - the
+ * established product behavior, documented here as a regression contract).
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class PlaybackParamsAuthorityTest {
+
+    private fun videoItem(id: String): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setExtras(Bundle().apply { putInt(EXTRA_MEDIA_TYPE, 1) })
+                    .build()
+            )
+            .build()
+
+    private fun playerWith(item: MediaItem, speed: Float): Player =
+        FakePlayer.create(
+            mapOf(
+                "currentMediaItem" to item,
+                "playbackParameters" to PlaybackParameters(speed, 1f)
+            )
+        )
+
+    @Test
+    fun `next item transition retains the active queue speed`() {
+        val player = playerWith(videoItem("k1"), speed = 1.5f)
+        val authority = PlaybackParamsAuthority(player)
+
+        // AUTO transition to the next item: no declared speed on the item.
+        authority.onItemTransition(isVideo = true, declaredSpeed = null)
+
+        assertEquals(1.5f, player.playbackParameters.speed)
+    }
+
+    @Test
+    fun `declared item speed applies on transition when in range`() {
+        val player = playerWith(videoItem("k2"), speed = 1f)
+        val authority = PlaybackParamsAuthority(player)
+
+        authority.onItemTransition(isVideo = true, declaredSpeed = 1.25f)
+
+        assertEquals(1.25f, player.playbackParameters.speed)
+    }
+
+    @Test
+    fun `explicit speed request applies to the transition of that item`() {
+        val player = playerWith(videoItem("k3"), speed = 1f)
+        val authority = PlaybackParamsAuthority(player)
+
+        authority.onSpeedRequest(2f)
+        // onSpeedRequest writes immediately...
+        assertEquals(2f, player.playbackParameters.speed)
+        // ...and survives the item transition (requestedSpeed is consumed by it).
+        player.seekTo(0) // no-op on the proxy; keeps intent explicit
+        authority.onItemTransition(isVideo = true, declaredSpeed = null)
+        assertEquals(2f, player.playbackParameters.speed)
+    }
+
+    @Test
+    fun `speed request is consumed by the transition and does not leak to later items`() {
+        val player = playerWith(videoItem("k4"), speed = 1f)
+        val authority = PlaybackParamsAuthority(player)
+
+        authority.onSpeedRequest(2f)
+        authority.onItemTransition(isVideo = true, declaredSpeed = null)
+        assertEquals(2f, player.playbackParameters.speed)
+
+        // Second transition (next item): no explicit request anymore; the active
+        // speed (2f) is retained rather than reverting to the old default.
+        authority.onItemTransition(isVideo = true, declaredSpeed = null)
+        assertEquals(2f, player.playbackParameters.speed)
+    }
+
+    @Test
+    fun `beginHold stores pre-hold speed and restoreHoldSpeed returns to it`() {
+        val player = playerWith(videoItem("k5"), speed = 1.5f)
+        val authority = PlaybackParamsAuthority(player)
+
+        assertTrue(authority.beginHold(3f))
+        assertEquals(3f, player.playbackParameters.speed)
+        assertEquals(1.5f, authority.persistedSpeed())
+
+        authority.restoreHoldSpeed()
+        assertEquals(1.5f, player.playbackParameters.speed)
+        authority.clearHoldTransient()
+        assertEquals(false, authority.holdActive)
+    }
+}

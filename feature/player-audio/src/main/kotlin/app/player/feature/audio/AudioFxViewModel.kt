@@ -1,0 +1,182 @@
+package app.player.feature.audio
+
+import kotlinx.coroutines.sync.withLock
+import android.os.Bundle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.player.core.model.AudioFxState
+import app.player.domain.AudioFxRepository
+import app.player.playback.client.PlayerConnection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+class AudioFxViewModel internal constructor(
+    private val awaitConnected: suspend () -> Unit,
+    private val equalizerInfo: suspend () -> Bundle?,
+    private val currentKey: StateFlow<String?>,
+    private val isConnected: StateFlow<Boolean>,
+    private val isPlaying: StateFlow<Boolean>,
+    private val setPitch: (Float) -> Unit,
+    private val audioFxStore: AudioFxRepository,
+    private val appScope: CoroutineScope,
+    private val connectTimeoutMs: Long,
+    private val refreshIntervalMs: Long
+) : ViewModel() {
+
+    constructor(
+        conn: PlayerConnection,
+        audioFxStore: AudioFxRepository,
+        appScope: CoroutineScope
+    ) : this(
+        awaitConnected = { conn.awaitConnected() },
+        equalizerInfo = { conn.equalizerInfo() },
+        currentKey = conn.currentKey,
+        isConnected = conn.isConnected,
+        isPlaying = conn.isPlaying,
+        setPitch = { conn.setPitch(it) },
+        audioFxStore = audioFxStore,
+        appScope = appScope,
+        connectTimeoutMs = CONNECT_TIMEOUT_MS,
+        refreshIntervalMs = EQ_REFRESH_INTERVAL_MS
+    )
+
+    data class UiState(
+
+        val local: AudioFxState? = null,
+
+        val eqInfo: Bundle? = null,
+
+        val eqRetrying: Boolean = true
+    )
+
+    private val _ui = MutableStateFlow(UiState())
+    val ui: StateFlow<UiState> = _ui.asStateFlow()
+
+    // Written from Main and appScope; volatile for cross-thread visibility.
+    @Volatile private var loadedState: AudioFxState? = null
+
+    // Serializes read-merge-write so concurrent persists cannot overwrite each other.
+    private val writeMutex = kotlinx.coroutines.sync.Mutex()
+
+    private companion object {
+        /** Wait slice before retrying a not-yet-connected player. */
+        const val CONNECT_TIMEOUT_MS = 10_000L
+
+        /** Slow eqInfo refresh cadence after the band layout is known. */
+        const val EQ_REFRESH_INTERVAL_MS = 1_500L
+    }
+
+    init {
+        loadSavedState()
+        watchEqualizerInfo()
+    }
+
+    private fun loadSavedState() {
+        viewModelScope.launch {
+            val s = audioFxStore.flow.first()
+            loadedState = s
+            _ui.update { it.copy(local = s) }
+        }
+    }
+
+    private fun watchEqualizerInfo() {
+        viewModelScope.launch {
+            watch@ while (isActive) {
+                _ui.update { it.copy(eqRetrying = true) }
+
+                // A timeout starts another wait. It must not end monitoring: a
+                // player can connect after the first timeout in this VM's lifetime.
+                while (isActive) {
+                    if (withTimeoutOrNull(connectTimeoutMs) { awaitConnected() } != null) break
+                }
+                if (!isActive) return@launch
+
+                // Fast retry phase: the Equalizer attaches once the audio session
+                // exists, so poll quickly until the band layout is available.
+                var attempts = 0
+                var lostConnection = false
+                while (attempts < 33 && isActive) {
+                    val info = equalizerInfo()
+                    _ui.update { it.copy(eqInfo = info) }
+                    if (info?.getFloatArray("freqs") != null) {
+                        break
+                    }
+                    if (info == null &&
+                        withTimeoutOrNull(connectTimeoutMs) { awaitConnected() } == null
+                    ) {
+                        lostConnection = true
+                        break
+                    }
+                    attempts++
+                    delay(300)
+                }
+                if (!isActive) return@launch
+                if (lostConnection) continue@watch
+                _ui.update { it.copy(eqRetrying = false) }
+
+                // Slow refresh phase: refresh while playing, but skip IPC while
+                // disconnected or idle with no media key change. A key change
+                // refreshes immediately. A connection timeout restarts the wait.
+                var lastKey = currentKey.value
+                while (isActive) {
+                    if (!isConnected.value) {
+                        if (withTimeoutOrNull(connectTimeoutMs) { awaitConnected() } == null) {
+                            break
+                        }
+                    }
+                    if (currentKey.value == lastKey) {
+                        delay(refreshIntervalMs)
+                    }
+                    val keyChanged = currentKey.value != lastKey
+                    lastKey = currentKey.value
+                    if (!isConnected.value) continue
+                    if (!keyChanged && !isPlaying.value) continue
+
+                    val info = equalizerInfo()
+                    // A transient null (controller reconnecting) must not clear a
+                    // working snapshot.
+                    if (info != null) _ui.update { it.copy(eqInfo = info) }
+                }
+            }
+        }
+    }
+
+    fun updateNow(new: AudioFxState) {
+        _ui.update { it.copy(local = new) }
+        loadedState = new
+        appScope.launch { writeMutex.withLock { audioFxStore.set(new) } }
+    }
+
+    fun persist() {
+        val current = _ui.value.local ?: return
+        appScope.launch {
+            writeMutex.withLock {
+                val base = loadedState
+                val merged = if (base != null) {
+                    mergeExternalAudioFx(current, base, audioFxStore.flow.first())
+                } else {
+                    current
+                }
+                audioFxStore.set(merged)
+                loadedState = merged
+            }
+        }
+    }
+
+    fun edit(transform: (AudioFxState) -> AudioFxState) {
+        val cur = _ui.value.local ?: return
+        _ui.update { it.copy(local = transform(cur)) }
+    }
+
+    fun setPitchLive(pitch: Float) {
+        setPitch(pitch)
+    }
+}

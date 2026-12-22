@@ -1,0 +1,103 @@
+package app.player.playback.engine
+
+import androidx.media3.common.Player
+import kotlin.math.abs
+import app.player.playback.client.EXTRA_MEDIA_TYPE
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+class PlaybackParamsAuthority(
+    private val player: Player,
+
+    private val isVideo: () -> Boolean = {
+        player.currentMediaItem?.mediaMetadata?.extras
+            ?.getInt(EXTRA_MEDIA_TYPE) == 1
+    }
+) {
+
+    @Volatile
+    private var audioPitch = 1f
+
+    @Volatile
+    private var requestedSpeed: Pair<String, Float>? = null
+
+    @Volatile
+    private var holdPreSpeed: Float? = null
+
+    val holdActive: Boolean get() = holdPreSpeed != null
+
+    fun persistedSpeed(): Float = holdPreSpeed ?: player.playbackParameters.speed
+
+    fun beginHold(speed: Float): Boolean {
+        if (!speed.isFinite() || speed <= 0f) return false
+        if (holdPreSpeed != null) restoreHoldSpeed()
+        holdPreSpeed = player.playbackParameters.speed
+        writeIfChanged(paramsFor(isVideo(), speed.coerceIn(SPEED_MIN, SPEED_MAX), audioPitch))
+        return true
+    }
+
+    fun restoreHoldSpeed() {
+        val pre = holdPreSpeed ?: return
+        writeIfChanged(paramsFor(isVideo(), pre, audioPitch))
+    }
+
+    fun clearHoldTransient() {
+        holdPreSpeed = null
+    }
+
+    fun holdSnapshotForMigration(): Float? = holdPreSpeed
+
+    fun adoptHoldSnapshot(preSpeed: Float) {
+        holdPreSpeed = preSpeed
+    }
+
+    fun onAudioFxPitch(pitch: Float) {
+        audioPitch = pitch
+        applyForCurrent()
+    }
+
+    private fun applyForCurrent() {
+        val cur = player.playbackParameters
+        transitionPlaybackParameters(
+            isVideo = isVideo(),
+            currentSpeed = cur.speed,
+            currentPitch = cur.pitch,
+            storedPitch = audioPitch
+        )?.let { player.playbackParameters = it }
+    }
+
+    fun onItemTransition(isVideo: Boolean, declaredSpeed: Float? = null) {
+        val mediaId = player.currentMediaItem?.mediaId
+        val explicit = requestedSpeed?.takeIf { it.first == mediaId }?.second
+        requestedSpeed = null
+        val speed = resolveItemTransitionSpeed(
+            requestedForItem = explicit,
+            declaredSpeed = declaredSpeed,
+            currentSpeed = player.playbackParameters.speed
+        )
+        writeIfChanged(paramsFor(isVideo, speed, audioPitch))
+    }
+
+    fun onSpeedRequest(speed: Float) {
+        val clamped = speed.coerceIn(SPEED_MIN, SPEED_MAX)
+        player.currentMediaItem?.mediaId?.let { requestedSpeed = it to clamped }
+        writeIfChanged(paramsFor(isVideo(), clamped, audioPitch))
+    }
+
+    fun onRestoredVideoSpeed(speed: Float, isVideo: Boolean) {
+        if (speed <= 0f) return
+        writeIfChanged(paramsFor(isVideo, speed, audioPitch))
+    }
+
+    private fun writeIfChanged(target: androidx.media3.common.PlaybackParameters) {
+        val cur = player.playbackParameters
+        if (abs(cur.speed - target.speed) > EPS || abs(cur.pitch - target.pitch) > EPS) {
+            player.playbackParameters = target
+        }
+    }
+
+    private companion object {
+        const val EPS = 0.001f
+        const val SPEED_MIN = 0.25f
+        const val SPEED_MAX = 3f
+    }
+}
