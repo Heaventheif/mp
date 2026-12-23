@@ -3,6 +3,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The release workflow reads these two lines and passes -PreleaseRevision=N.
+val baseVersionName = "1.8.3"
+val baseVersionCode = 40
+val releaseRevision = providers.gradleProperty("releaseRevision").orNull?.toInt() ?: 0
+require(releaseRevision in 0..99) { "releaseRevision must be between 0 and 99" }
+
 android {
     namespace = "app.player"
 
@@ -13,8 +19,8 @@ android {
         applicationId = "app.player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 40
-        versionName = "1.8.3"
+        versionCode = baseVersionCode * 100 + releaseRevision
+        versionName = if (releaseRevision == 0) baseVersionName else "$baseVersionName.$releaseRevision"
 
         // Match :media:audio-dsp packaging so debug APKs keep ARM native libs
         // (libpitchshift.so + Media3 FFmpeg/VP9/AV1 decoders) on physical devices.
