@@ -19,6 +19,6 @@ class LibraryFeature(
 ) {
 
     fun viewModelFactory(conn: PlayerConnection) = LibraryViewModel.factory(
-        libraryRepo, playbackStateRepo, settings, appScope, conn
+        libraryRepo, playbackStateRepo, settings, appScope, conn, thumbs
     )
 }

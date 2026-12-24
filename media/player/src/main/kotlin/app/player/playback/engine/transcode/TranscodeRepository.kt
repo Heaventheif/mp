@@ -61,6 +61,9 @@ class TranscodeRepository(
         activeWrites.remove(file)
     }
 
+    /** True while [file] is an in-flight transcode output the encoder still owns. */
+    fun isActiveWrite(file: File): Boolean = file in activeWrites
+
     @Synchronized
     override fun updateState(newState: TranscodeState) {
         publishState(attemptBus.currentAttemptId(), newState)

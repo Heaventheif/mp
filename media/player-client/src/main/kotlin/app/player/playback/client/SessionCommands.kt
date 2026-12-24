@@ -71,6 +71,15 @@ object SessionCommands {
         }
     }
 
+    suspend fun setPitch(c: MediaController, pitch: Float) {
+        suspendCatching {
+            c.sendCustomCommand(
+                SessionCommand(SessionContract.ACTION_SET_PITCH, Bundle.EMPTY),
+                Bundle().apply { putFloat(SessionContract.EXTRA_PITCH, pitch) }
+            ).await()
+        }
+    }
+
     suspend fun beginHold(c: MediaController, speed: Float) {
         suspendCatching {
             c.sendCustomCommand(

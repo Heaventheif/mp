@@ -37,7 +37,8 @@ internal fun SortMenuButton(
                         { Icon(AppIcons.Check, null, tint = MaterialTheme.colorScheme.primary) }
                     } else null,
                     onClick = {
-                        onSort(field, asc)
+                        // U4: tapping the already-active field flips the direction.
+                        onSort(field, nextSortDirection(sort, field, asc))
                         expanded = false
                     }
                 )
@@ -66,6 +67,10 @@ internal fun SortMenuButton(
         }
     }
 }
+
+/** U4: tapping the already-selected sort field toggles asc/desc. */
+internal fun nextSortDirection(current: SortField, tapped: SortField, asc: Boolean): Boolean =
+    if (current == tapped) !asc else asc
 
 @Composable
 private fun sortLabel(field: SortField): String = stringResource(

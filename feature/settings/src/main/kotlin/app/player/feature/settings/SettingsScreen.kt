@@ -2,6 +2,7 @@ package app.player.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.player.ui.theme.IconSize
 import app.player.feature.settings.R
@@ -70,8 +72,20 @@ fun SettingsScreen(feature: SettingsFeature, onMenu: () -> Unit, onMessage: (Int
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
+        // U4: playback defaults were only reachable inside player sheets.
+        SectionHeader(stringResource(R.string.settings_playback), icon = AppIcons.Run)
+        PlaybackSection(vm)
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
         SectionHeader(stringResource(R.string.subtitle), icon = AppIcons.Subtitles)
         SubtitleSection(vm, onEditStyle = { showStyleSheet = true })
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+        // U4: hidden files + SAF folders + cache had backend but no UI.
+        SectionHeader(stringResource(R.string.settings_storage), icon = AppIcons.ViewList)
+        StorageSection(vm, onMessage = onMessage)
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
@@ -99,37 +113,44 @@ private fun GeneralSection(vm: SettingsViewModel) {
 
     val holdSpeed by vm.holdSpeed.collectAsStateWithLifecycle(initialValue = 2f)
 
-    Row(
+    // U3: stacked layout — label on its own line, choices below, so 320-360 dp
+    // screens and large font scales no longer cram label + 3 buttons in one row.
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 24.dp, vertical = 8.dp)
     ) {
-        Text(stringResource(R.string.settings_lang), modifier = Modifier.weight(1f))
-
-        TextButton(onClick = { vm.applyLanguage("") }) {
-            Text(
-                stringResource(R.string.settings_lang_system),
-                fontWeight = if (lang.isNullOrEmpty()) FontWeight.Bold else FontWeight.Normal,
-                color = if (lang.isNullOrEmpty()) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        TextButton(onClick = { vm.applyLanguage("ar") }) {
-            Text(
-                "العربية",
-                fontWeight = if (lang == "ar") FontWeight.Bold else FontWeight.Normal,
-                color = if (lang == "ar") MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        TextButton(onClick = { vm.applyLanguage("en") }) {
-            Text(
-                "English",
-                fontWeight = if (lang == "en") FontWeight.Bold else FontWeight.Normal,
-                color = if (lang == "en") MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Text(stringResource(R.string.settings_lang))
+        Text(
+            stringResource(R.string.settings_lang_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = { vm.applyLanguage("") }) {
+                Text(
+                    stringResource(R.string.settings_lang_system),
+                    fontWeight = if (lang.isNullOrEmpty()) FontWeight.Bold else FontWeight.Normal,
+                    color = if (lang.isNullOrEmpty()) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = { vm.applyLanguage("ar") }) {
+                Text(
+                    "العربية",
+                    fontWeight = if (lang == "ar") FontWeight.Bold else FontWeight.Normal,
+                    color = if (lang == "ar") MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = { vm.applyLanguage("en") }) {
+                Text(
+                    "English",
+                    fontWeight = if (lang == "en") FontWeight.Bold else FontWeight.Normal,
+                    color = if (lang == "en") MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 
@@ -144,7 +165,7 @@ private fun GeneralSection(vm: SettingsViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(1.5f, 2f, 3f).forEach { value ->
                 val selected = holdSpeed == value
                 TextButton(onClick = { vm.applyHoldSpeed(value) }) {
@@ -164,12 +185,196 @@ private fun GeneralSection(vm: SettingsViewModel) {
 }
 
 @Composable
+private fun PlaybackSection(vm: SettingsViewModel) {
+    val defaultSpeed by vm.defaultSpeed.collectAsStateWithLifecycle(initialValue = 1f)
+    val videoBackgroundAudio by vm.videoBackgroundAudio.collectAsStateWithLifecycle(initialValue = false)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+    ) {
+        Text(stringResource(app.player.core.ui.R.string.settings_default_speed))
+        Text(
+            stringResource(R.string.settings_default_speed_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(1f, 1.25f, 1.5f, 2f).forEach { value ->
+                val selected = kotlin.math.abs(defaultSpeed - value) < 0.01f
+                TextButton(onClick = { vm.applyDefaultSpeed(value) }) {
+                    Text(
+                        stringResource(
+                            R.string.value_multiplier,
+                            String.format(java.util.Locale.US, "%.2f", value)
+                        ),
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = videoBackgroundAudio,
+                role = Role.Switch,
+                onValueChange = { vm.applyVideoBackgroundAudio(it) }
+            )
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_video_audio))
+            Text(
+                stringResource(R.string.settings_video_audio_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = videoBackgroundAudio, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun StorageSection(vm: SettingsViewModel, onMessage: (Int) -> Unit) {
+    val showHidden by vm.showHiddenFiles.collectAsStateWithLifecycle(initialValue = false)
+    val safTrees by vm.safTrees.collectAsStateWithLifecycle(initialValue = emptySet())
+    val cacheUsage by vm.cacheUsage.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshCacheUsage() }
+
+    // Cache-clear feedback arrives only after clear() actually finished; a
+    // failure reports an error instead of a premature success snackbar.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        vm.cacheCleared.collect { ok ->
+            onMessage(
+                if (ok) R.string.settings_cache_cleared
+                else R.string.settings_cache_clear_failed
+            )
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = showHidden,
+                role = Role.Switch,
+                onValueChange = { vm.applyShowHiddenFiles(it) }
+            )
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_show_hidden))
+            Text(
+                stringResource(R.string.settings_show_hidden_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = showHidden, onCheckedChange = null)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+    ) {
+        Text(stringResource(R.string.settings_saf_folders))
+        Text(
+            stringResource(R.string.settings_saf_folders_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        safTrees.forEach { tree ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = safDisplayName(tree),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { vm.removeSafTree(tree) }) {
+                    Text(stringResource(R.string.settings_saf_remove))
+                }
+            }
+        }
+        val treePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+        ) { tree ->
+            if (tree != null) {
+                // Persist the tree ONLY after the persistable grant really
+                // succeeded; a swallowed SecurityException would otherwise
+                // write a dead URI into the store and fail every later scan.
+                val granted = runCatching {
+                    app.player.core.android.SafPermissionTaker(context.contentResolver)
+                        .takePersistableRead(tree)
+                }.isSuccess
+                if (granted) {
+                    vm.addSafTree(tree)
+                } else {
+                    onMessage(R.string.settings_saf_permission_failed)
+                }
+            }
+        }
+        TextButton(onClick = { treePicker.launch(null) }) {
+            Text(stringResource(R.string.settings_saf_add))
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_cache))
+            Text(
+                stringResource(
+                    R.string.settings_cache_usage,
+                    app.player.ui.common.formatSize(cacheUsage)
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        TextButton(onClick = { vm.clearCache() }) {
+            Text(stringResource(R.string.settings_cache_clear))
+        }
+    }
+}
+
+/**
+ * Readable label for a SAF tree URI: the decoded document id (e.g.
+ * "primary:Movies") reduced to its trailing path segment, so the list shows
+ * "Movies" instead of a raw content://...%3A... string.
+ */
+private fun safDisplayName(tree: String): String {
+    val docId = android.net.Uri.parse(tree).lastPathSegment ?: return tree
+    return docId.substringAfterLast(':').ifBlank { docId }
+}
+
+@Composable
 private fun SubtitleSection(
     vm: SettingsViewModel,
     onEditStyle: () -> Unit
 ) {
 
     val subLang by vm.preferredSubLanguage.collectAsStateWithLifecycle(initialValue = "ar")
+    val globalDelayUs by vm.globalSubDelayUs.collectAsStateWithLifecycle(initialValue = 0L)
 
     Row(
         modifier = Modifier
@@ -184,6 +389,41 @@ private fun SubtitleSection(
         }
     }
 
+    // U4: global subtitle delay was wired in the domain/data layers but never
+    // exposed; previously only per-video delay was adjustable.
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+    ) {
+        Text(stringResource(R.string.settings_global_delay))
+        Text(
+            stringResource(R.string.settings_global_delay_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = {
+                vm.applyGlobalSubDelayUs((globalDelayUs - 500_000L).coerceIn(-30_000_000L, 30_000_000L))
+            }) {
+                Text(stringResource(R.string.settings_delay_minus))
+            }
+            Text(
+                String.format(java.util.Locale.US, "%+.1f s", globalDelayUs / 1_000_000.0),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            TextButton(onClick = {
+                vm.applyGlobalSubDelayUs((globalDelayUs + 500_000L).coerceIn(-30_000_000L, 30_000_000L))
+            }) {
+                Text(stringResource(R.string.settings_delay_plus))
+            }
+            TextButton(onClick = { vm.applyGlobalSubDelayUs(0L) }) {
+                Text(stringResource(R.string.settings_delay_reset))
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -195,7 +435,7 @@ private fun SubtitleSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(
                 "ar" to stringResource(R.string.settings_lang_ar),
                 "en" to stringResource(R.string.settings_lang_en),
@@ -228,6 +468,9 @@ private fun SubServerSection(vm: SettingsViewModel, onMessage: (Int) -> Unit) {
     var tokenText by remember { mutableStateOf("") }
     var tokenVisible by rememberSaveable { mutableStateOf(false) }
     var urlLoaded by rememberSaveable { mutableStateOf(false) }
+    // U3: confirm before clearing; error only after typing settles.
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var urlTyping by remember { mutableStateOf(false) }
 
     LaunchedEffect(savedUrl) {
         if (!urlLoaded && savedUrl != null) { urlText = savedUrl.orEmpty(); urlLoaded = true }
@@ -242,7 +485,14 @@ private fun SubServerSection(vm: SettingsViewModel, onMessage: (Int) -> Unit) {
         }
     }
 
-    val urlInvalid = urlText.isNotBlank() && !ServerEndpoint.looksAcceptable(urlText)
+    // U3: the URL error must not activate mid-typing; validate after a pause.
+    LaunchedEffect(urlText) {
+        urlTyping = true
+        kotlinx.coroutines.delay(700)
+        urlTyping = false
+    }
+
+    val urlInvalid = !urlTyping && urlText.isNotBlank() && !ServerEndpoint.looksAcceptable(urlText)
 
     Text(
         stringResource(R.string.sub_server_desc),
@@ -317,16 +567,26 @@ private fun SubServerSection(vm: SettingsViewModel, onMessage: (Int) -> Unit) {
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.End
     ) {
-        TextButton(onClick = {
-            urlText = ""; tokenText = ""
-            vm.applyClearSubServer()
-        }) { Text(stringResource(R.string.sub_server_clear)) }
+        TextButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.sub_server_clear)) }
         TextButton(
             enabled = !urlInvalid,
             onClick = {
                 vm.applySubServer(urlText, tokenText.takeIf { it.isNotBlank() })
             }
         ) { Text(stringResource(R.string.sub_server_save)) }
+    }
+
+    if (confirmClear) {
+        app.player.ui.common.ConfirmDialog(
+            title = stringResource(R.string.sub_server_clear_confirm_title),
+            text = stringResource(R.string.sub_server_clear_confirm_text),
+            onConfirm = {
+                urlText = ""; tokenText = ""
+                vm.applyClearSubServer()
+            },
+            onDismiss = { confirmClear = false },
+            confirmLabel = stringResource(R.string.sub_server_clear)
+        )
     }
 }
 

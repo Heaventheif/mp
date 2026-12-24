@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -44,10 +45,9 @@ import app.player.core.model.UiMedia
 import app.player.ui.common.AppIcons
 import app.player.ui.common.AutoMirroredBackIcon
 import app.player.ui.common.MediaThumb
-import app.player.ui.common.formatDate
 import app.player.ui.common.formatDuration
-import app.player.ui.common.formatSize
 import app.player.playback.client.PlayerConnection
+import app.player.playback.client.friendlyFormatName
 
 
 @Composable
@@ -151,20 +151,16 @@ fun AudioPlayerScreen(
 
             CoverBox(entity, feature.thumbs, coverFraction)
 
+            // U3: the title already sits in the header bar; the body shows the
+            // artist (or folder) instead of duplicating it under the cover art.
+            val subtitle = artist?.takeIf { it.isNotBlank() }
+                ?: entity?.folderPath?.takeIf { it.isNotBlank() }?.substringAfterLast('/')
             Text(
-                text = title ?: "",
+                text = subtitle ?: "",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = artist?.takeIf { it.isNotBlank() } ?: "",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
@@ -309,7 +305,7 @@ private fun ModeRow(
                 )
             }
 
-            IconButton(onClick = onMarkAbPoint) {
+            TextButton(onClick = onMarkAbPoint) {
                 Text(
 
                     text = stringResource(
@@ -320,8 +316,7 @@ private fun ModeRow(
                     style = MaterialTheme.typography.labelLarge,
                     color = if (abStartMs >= 0)
                         MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(2.dp)
+                    else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             IconButton(onClick = { conn.toggleShuffle() }) {
@@ -349,10 +344,21 @@ private fun ModeRow(
 
 @Composable
 private fun MediaMetaLine(entity: UiMedia) {
+    // U3: audio-centric metadata — codec, average bitrate, duration — instead of
+    // size/date that duplicate the library list.
+    // Friendly names (MP3, AAC, Dolby Digital Plus...) instead of raw MIME
+    // subtypes like MPEG or X-MATROSKA.
+    val codec = entity.mime?.let { friendlyFormatName(it) }
+    val seconds = entity.durationMs / 1000
+    val avgBitrate = if (seconds > 0) entity.sizeBytes * 8 / seconds else -1
+    val parts = buildList {
+        codec?.let { add(it) }
+        if (avgBitrate > 0) add("${avgBitrate / 1000} kbps")
+        if (entity.durationMs > 0) add(formatDuration(entity.durationMs))
+    }
+    if (parts.isEmpty()) return
     Text(
-        text = formatSize(entity.sizeBytes) + "  •  " +
-                formatDuration(entity.durationMs) + "  •  " +
-                formatDate(entity.dateModifiedSec),
+        text = parts.joinToString("  •  "),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center

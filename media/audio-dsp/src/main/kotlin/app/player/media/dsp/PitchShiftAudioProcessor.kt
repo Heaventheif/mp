@@ -33,6 +33,13 @@ class PitchShiftAudioProcessor(
     private var appliedVoice: VoiceParams? = null
     private var shifting = false
 
+    // Carry buffer for a split PCM frame (1..bytesPerFrame-1 trailing bytes) so
+    // a decoder that splits a 16-bit stereo frame across buffers never shifts
+    // left/right channels. Max frame size is 4 bytes (PCM16 stereo).
+    private val carry = ByteArray(4)
+    private var carrySize = 0
+    private var scratch: ByteBuffer? = null
+
     val active: Boolean
         get() = handle != 0L && bytesPerFrame > 0
 
@@ -105,15 +112,57 @@ class PitchShiftAudioProcessor(
         val inBytes = inputBuffer.remaining()
         if (bytesPerFrame <= 0) {
             // Unconfigured: discard so the sink cannot spin on unread input.
+            carrySize = 0
             inputBuffer.position(inputBuffer.limit())
             return
         }
-        val frames = inBytes / bytesPerFrame
+        val totalBytes = carrySize + inBytes
+        val frames = totalBytes / bytesPerFrame
         if (frames == 0) {
-            // Less than one frame cannot be processed; drop it so the sink always makes progress.
+            // Still less than one frame: keep the bytes for the next buffer so a
+            // split sample frame never loses its channels.
+            val keep = minOf(inBytes, carry.size - carrySize)
+            if (keep > 0) {
+                inputBuffer.get(carry, carrySize, keep)
+                carrySize += keep
+            }
             inputBuffer.position(inputBuffer.limit())
             return
         }
+        val usedBytes = frames * bytesPerFrame
+        val trailing = totalBytes - usedBytes
+
+        // A partial frame left over from the previous buffer must be prepended
+        // to the input of this one; JNI needs one contiguous direct buffer.
+        val src: ByteBuffer
+        val startPos: Int
+        if (carrySize == 0 && trailing == 0) {
+            src = inputBuffer
+            startPos = inputBuffer.position()
+        } else {
+            val scratchBuf = scratchFor(usedBytes)
+            scratchBuf.clear()
+            if (carrySize > 0) scratchBuf.put(carry, 0, carrySize)
+            val fromInput = usedBytes - carrySize
+            val savedLimit = inputBuffer.limit()
+            inputBuffer.limit(inputBuffer.position() + fromInput)
+            scratchBuf.put(inputBuffer)
+            inputBuffer.limit(savedLimit)
+            scratchBuf.flip()
+            src = scratchBuf
+            startPos = 0
+        }
+        val trailingStart = inputBuffer.position() + (usedBytes - carrySize)
+        carrySize = if (trailing > 0) {
+            val savedPos = inputBuffer.position()
+            inputBuffer.position(trailingStart)
+            inputBuffer.get(carry, 0, trailing)
+            inputBuffer.position(savedPos)
+            trailing
+        } else 0
+        // The sink requires every input byte to be consumed, even bytes parked in carry.
+        inputBuffer.position(inputBuffer.limit())
+
         val pitch = targetPitch
         val voice = voiceParams
         val wantShift = handle != 0L && shouldShift(pitch, voice != null)
@@ -124,14 +173,14 @@ class PitchShiftAudioProcessor(
                 PitchShiftNative.nativeFlushFrames(handle), handleRate
             ) else 0
             val tailBytes = tailFrames * bytesPerFrame
-            val out = replaceOutputBuffer(tailBytes + inBytes)
+            val out = replaceOutputBuffer(tailBytes + usedBytes)
             var wroteTail = 0
             if (tailBytes > 0 && PitchShiftNative.nativeFlush(handle, out, 0, tailFrames)) {
                 wroteTail = tailBytes
             }
             shifting = false
             out.position(wroteTail)
-            putBounded(out, inputBuffer, "passthrough")
+            putBounded(out, src, "passthrough")
             out.flip()
             return
         }
@@ -150,24 +199,25 @@ class PitchShiftAudioProcessor(
             appliedPitch = pitch
         }
 
-        val usedBytes = frames * bytesPerFrame
-
-        val savedLimit = inputBuffer.limit()
-        val startPos = inputBuffer.position()
-        inputBuffer.limit(startPos + usedBytes)
         val out = replaceOutputBuffer(usedBytes)
-        val ok = PitchShiftNative.nativeProcess(handle, inputBuffer, startPos, out, 0, frames)
-        inputBuffer.limit(savedLimit)
+        val ok = PitchShiftNative.nativeProcess(handle, src, startPos, out, 0, frames)
         if (ok) {
             out.position(usedBytes)
         } else {
-
-            inputBuffer.position(startPos)
-            putBounded(out, inputBuffer, "process-fallback")
+            putBounded(out, src, "process-fallback")
         }
-        // Consume a trailing partial frame too (inBytes % bytesPerFrame).
-        inputBuffer.position(savedLimit)
         out.flip()
+    }
+
+    private fun scratchFor(size: Int): ByteBuffer {
+        val cur = scratch
+        if (cur != null && cur.isDirect && cur.capacity() >= size) {
+            cur.clear()
+            return cur
+        }
+        val next = ByteBuffer.allocateDirect(size)
+        scratch = next
+        return next
     }
 
     override fun onQueueEndOfStream() {
@@ -202,6 +252,7 @@ class PitchShiftAudioProcessor(
 
     override fun onFlush() {
         shifting = false
+        carrySize = 0
         if (handle != 0L) PitchShiftNative.nativeReset(handle)
     }
 
@@ -209,12 +260,13 @@ class PitchShiftAudioProcessor(
         destroyHandle()
         bytesPerFrame = 0
         shifting = false
+        carrySize = 0
     }
 
     private fun destroyHandle() {
         if (handle != 0L) PitchShiftNative.nativeDestroy(handle)
         handle = 0L
-
+        carrySize = 0
         bytesPerFrame = 0
         handleChannels = 0
         handleRate = 0
@@ -287,18 +339,70 @@ class PitchAudioProcessorChain(
     private var requestedPitch = 1f
     private var sonicPitch = 1f
 
+    // Monotonic generation: bumped on EVERY parameter or ownership change. A
+    // posted ownership runnable carries its generation; if anything newer
+    // happened before the runnable runs, it is dropped — a stale runnable can
+    // never revert speed or pitch (the old pitch-only check missed speed).
+    private var paramGeneration = 0L
+
+    // The sink's playback-thread looper, captured the first time
+    // applyPlaybackParameters runs on that thread. super.applyPlaybackParameters
+    // must run THERE, not on Main: it mutates SonicAudioProcessor state that the
+    // sink also touches from the playback thread.
+    private var applyHandler: android.os.Handler? = null
+
+    // Test seams for the posted-ownership path (BaseAudioProcessor exposes no
+    // observable state): counts posts that ran vs. posts dropped as stale.
+    // Not read by production code.
+    @Volatile internal var postedOwnershipApplied = 0
+        private set
+    @Volatile internal var postedOwnershipDropped = 0
+        private set
+
     init {
         shifter.onPitchOwnerChanged = owner@{ nativeOwnsPitch ->
             val speed: Float
             val wanted: Float
+            val generation: Long
+            val handler: android.os.Handler?
+            val previous: Float
             synchronized(paramLock) {
                 wanted = if (nativeOwnsPitch) 1f else requestedPitch
                 if (wanted == sonicPitch) return@owner
                 speed = requestedSpeed
+                previous = sonicPitch
+                handler = applyHandler
+                // Before the first applyPlaybackParameters the looper is unknown;
+                // do not claim Sonic's pitch changed when nothing can be posted.
+                if (handler == null) return@owner
                 sonicPitch = wanted
+                paramGeneration++
+                generation = paramGeneration
             }
-            super.applyPlaybackParameters(PlaybackParameters(speed, wanted))
+            // H8-3: onConfigure() runs while DefaultAudioSink is configuring this
+            // chain; re-entering applyPlaybackParameters() synchronously from
+            // inside it is unsafe. Post out of band on the playback thread.
+            val posted = handler!!.post { applyPosted(PlaybackParameters(speed, wanted), generation) }
+            if (!posted) {
+                synchronized(paramLock) {
+                    // Handler looper quit: roll back the claim so a later identical
+                    // request is not short-circuited by a false sonicPitch value.
+                    if (paramGeneration == generation) sonicPitch = previous
+                }
+            }
         }
+    }
+
+    private fun applyPosted(params: PlaybackParameters, generation: Long) {
+        synchronized(paramLock) {
+            // Stale decision: a newer parameters change superseded it.
+            if (generation != paramGeneration) {
+                postedOwnershipDropped++
+                return
+            }
+        }
+        postedOwnershipApplied++
+        super.applyPlaybackParameters(params)
     }
 
     override fun applyPlaybackParameters(playbackParameters: PlaybackParameters): PlaybackParameters {
@@ -307,9 +411,17 @@ class PitchAudioProcessorChain(
         val nativeExpected = PitchShiftNative.available && shifter.fallback == null
         val targetSonicPitch = if (nativeExpected) 1f else pitch
         synchronized(paramLock) {
+            // Capture the playback thread's looper once; used for posted
+            // ownership changes so they run on this exact thread.
+            if (applyHandler == null) {
+                android.os.Looper.myLooper()?.let {
+                    applyHandler = android.os.Handler(it)
+                }
+            }
             requestedSpeed = speed
             requestedPitch = pitch
             sonicPitch = targetSonicPitch
+            paramGeneration++
         }
         shifter.setPitch(pitch)
         val result = super.applyPlaybackParameters(PlaybackParameters(speed, targetSonicPitch))

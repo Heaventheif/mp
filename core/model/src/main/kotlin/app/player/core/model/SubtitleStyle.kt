@@ -8,5 +8,8 @@ data class SubtitleStyle(
 
     val outlineColor: Int = 0xFF000000.toInt(),
     val bottomMarginFraction: Float = 0.08f,
-    val ignoreEmbedded: Boolean = true
+    // M3/H6: default false so embedded italics/bold/colors survive unless the
+    // user explicitly opts out.
+    val ignoreEmbedded: Boolean = false,
+    val backgroundOpacity: Float = 0f
 )

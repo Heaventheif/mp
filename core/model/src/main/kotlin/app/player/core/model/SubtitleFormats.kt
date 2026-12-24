@@ -30,8 +30,22 @@ object SubtitleFormats {
         ) {
             bytes.copyOfRange(3, bytes.size)
         } else bytes
-        val head = String(body, 0, minOf(body.size, 512), Charsets.ISO_8859_1)
-            .trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+        // UTF-16 BOM: decode a bounded head with the right charset so an HTML
+        // error page in UTF-16 is rejected like its UTF-8 form.
+        val isUtf16Le = body.size >= 2 && body[0] == 0xFF.toByte() && body[1] == 0xFE.toByte()
+        val isUtf16Be = body.size >= 2 && body[0] == 0xFE.toByte() && body[1] == 0xFF.toByte()
+        val head = if (isUtf16Le || isUtf16Be) {
+            val start = 2
+            val maxLen = minOf(body.size - start, 1024)
+            val aligned = maxLen and 1.inv()
+            String(
+                body, start, aligned,
+                if (isUtf16Le) Charsets.UTF_16LE else Charsets.UTF_16BE
+            ).trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+        } else {
+            String(body, 0, minOf(body.size, 512), Charsets.ISO_8859_1)
+                .trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+        }
         if (head.startsWith("<!DOCTYPE", true) || head.startsWith("<HTML", true)) return false
         return true
     }

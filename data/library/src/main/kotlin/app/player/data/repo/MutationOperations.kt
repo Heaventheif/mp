@@ -54,14 +54,6 @@ class MutationOperations(
 ) {
 
     /**
-     * Single-key delete kept for compatibility with narrow callers; new code
-     * should prefer [deleteMediaAndPlaybackState], which is atomic.
-     */
-    suspend fun removeFromDb(key: String) = mediaDao.delete(key)
-
-    suspend fun deletePlaybackState(key: String) = playbackStateDao.deleteByKey(key)
-
-    /**
      * Delete the media row and every key-owned state row in one transaction.
      * Keeping playback_state and video_prefs cleanup in this transaction avoids
      * orphaned playback history or delayed per-video settings cleanup.
@@ -143,6 +135,15 @@ class MutationOperations(
         val newType = app.player.core.model.MediaFormats.classify(finalName)?.first
         if (newType != null && newType != entity.type) {
             return Result.failure(InvalidRenameName())
+        }
+        // M14: a same-type container swap (.mp4 -> .mkv) without remuxing breaks
+        // container/MIME expectations in MediaStore and external apps.
+        val oldExt = entity.displayName.substringAfterLast('.', "").lowercase()
+        val newExt = finalName.substringAfterLast('.', "").lowercase()
+        val oldExtIsMedia = oldExt.isNotEmpty() &&
+                app.player.core.model.MediaFormats.classify("x.$oldExt") != null
+        if (oldExtIsMedia && newExt != oldExt) {
+            return Result.failure(ExtensionChangeRename())
         }
         return coordinationMutex.withLock {
 

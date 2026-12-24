@@ -9,6 +9,11 @@ object SessionContract {
     const val ACTION_SET_SPEED = "app.player.set_speed"
     const val EXTRA_SPEED = "speed"
 
+    // Live in-flight DSP pitch update during slider drags; persistence stays
+    // debounced through AudioFxRepository.postPitch (M4).
+    const val ACTION_SET_PITCH = "app.player.set_pitch"
+    const val EXTRA_PITCH = "pitch"
+
     const val ACTION_BEGIN_HOLD = "app.player.begin_hold"
     const val EXTRA_HOLD_SPEED = "hold_speed"
 
@@ -32,6 +37,9 @@ object SessionContract {
     const val ACTION_PAUSE_IF_PLAYING = "app.player.pause_if_playing"
     const val ACTION_TOGGLE_PLAY_PAUSE = "app.player.toggle_play_pause"
     const val ACTION_SEEK_TO_NEXT = "app.player.seek_to_next"
+
+    // User-requested retry of the native pitch/voice engine after a crash marker.
+    const val ACTION_RETRY_NATIVE_PITCH = "app.player.retry_native_pitch"
 
     const val HINT_UI_CONTROLLER = "app.player.ui_controller"
 }

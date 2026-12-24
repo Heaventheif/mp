@@ -12,6 +12,7 @@ import app.player.core.android.AndroidConsentRequest
 import app.player.core.suspendCatching
 import app.player.core.model.MediaSource
 import app.player.core.model.UiMedia
+import app.player.data.repo.ExtensionChangeRename
 import app.player.data.repo.InvalidRenameName
 import app.player.data.repo.LibraryRepo
 import app.player.data.repo.SameRenameName
@@ -159,6 +160,7 @@ class AndroidMediaActions(
         val outcome: MediaActions.RenameOutcome = when (val e = result.exceptionOrNull()) {
             is SameRenameName -> MediaActions.RenameOutcome.SameName
             is InvalidRenameName -> MediaActions.RenameOutcome.InvalidName
+            is ExtensionChangeRename -> MediaActions.RenameOutcome.ExtensionChanged
 
             is RecoverableSecurityException if sdkInt >= 29 ->
                 if (isRetry) MediaActions.RenameOutcome.Failed

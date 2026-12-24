@@ -33,7 +33,9 @@ interface MediaLibraryRepository {
         asc: Boolean,
         query: String? = null,
         folder: String? = null,
-        volume: String? = null
+        volume: String? = null,
+        // H6: collapse duplicate copies so queues match the collapsed UI list.
+        collapseCopies: Boolean = false
     ): List<UiMedia>
 
     fun libraryFeedFlow(

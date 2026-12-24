@@ -77,3 +77,13 @@ interface OnlineSubServerRepository {
 
     suspend fun setSendSubFingerprint(enabled: Boolean)
 }
+
+/** U4: cache usage + clearing for the Settings screen (thumb/transcode caches). */
+interface CacheManager {
+
+    /** Total bytes occupied by disposable caches. */
+    suspend fun usageBytes(): Long
+
+    /** Deletes disposable cache contents; user data is never touched. */
+    suspend fun clear()
+}

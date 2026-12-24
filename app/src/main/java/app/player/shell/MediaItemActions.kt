@@ -101,6 +101,7 @@ fun rememberMediaItemActionsState(
     val pendingDeleteManyKeys = rememberSaveable { mutableStateOf<String?>(null) }
     val pendingDeleteManyResumeKeys = rememberSaveable { mutableStateOf<String?>(null) }
     val deletePathHint = rememberSaveable { mutableStateOf<String?>(null) }
+    val deleteHiddenCopies = rememberSaveable { mutableStateOf(false) }
     val deleteManyHiddenCopies = rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(deleteTarget.value) {
@@ -155,7 +156,7 @@ fun rememberMediaItemActionsState(
                 deleteTarget, renameTarget, pendingDeleteKey, pendingRenameKey,
                 pendingRenameName, retryRenameKey, retryRenameName,
                 deleteManyTarget, pendingDeleteManyKeys, pendingDeleteManyResumeKeys,
-                deletePathHint, deleteManyHiddenCopies
+                deletePathHint, deleteHiddenCopies, deleteManyHiddenCopies
             )
         )
     }
@@ -171,12 +172,18 @@ fun rememberMediaItemActionsState(
 fun MediaItemActionsDialogs(state: MediaActionsCoordinator) {
 
     state.state.deleteTarget.value?.let { target ->
+        val pathDetail = state.state.deletePathHint.value?.let {
+            stringResource(R.string.delete_path_hint, it)
+        }
+        // H6: warn about hidden duplicate copies on single-item delete too,
+        // not only in the bulk-delete confirmation.
+        val copiesDetail = if (state.state.deleteHiddenCopies.value)
+            stringResource(R.string.delete_many_copies_hint) else null
+        val detail = listOfNotNull(pathDetail, copiesDetail).takeIf { it.isNotEmpty() }?.joinToString("\n")
         ConfirmDialog(
             title = stringResource(R.string.delete_title),
             text = stringResource(R.string.delete_text, target.displayName),
-            detail = state.state.deletePathHint.value?.let {
-                stringResource(R.string.delete_path_hint, it)
-            },
+            detail = detail,
             onConfirm = { state.confirmDelete(target) },
             onDismiss = { state.dismissDelete() }
         )

@@ -220,6 +220,7 @@ class OnlineSubtitleController(
     companion object {
 
         fun searchLangs(preferred: String): List<String> =
-            if (preferred.isBlank()) listOf("ar", "en") else listOf(preferred)
+            if (preferred.isBlank()) listOf("ar", "en")
+            else listOf(preferred) + listOf("ar", "en").filter { it != preferred }
     }
 }

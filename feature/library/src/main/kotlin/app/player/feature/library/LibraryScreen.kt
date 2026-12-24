@@ -158,7 +158,6 @@ fun LibraryScreen(
 
     fun playAt(index: Int, startOver: Boolean = false) {
         if (index < 0 || index >= displayItems.size) return
-        shell.onOpenPlayer(type)
         val target = if (searching) null else state.browseTarget
         vm.playAt(
             LibraryPlayRequest(
@@ -172,7 +171,10 @@ fun LibraryScreen(
                 browsePath = browseFolderFilter(target),
                 browseVolume = target?.volume?.takeIf { it.isNotEmpty() },
                 debouncedQuery = state.debounced
-            )
+            ),
+            // H6: navigate only after the player accepted the queue; a rejected
+            // request leaves the user on the library instead of a black screen.
+            onQueued = { ok -> if (ok) shell.onOpenPlayer(type) }
         )
     }
 

@@ -132,4 +132,30 @@ object PitchShiftNative {
             loadAttempted = false
         }
     }
+
+    /**
+     * Explicit user retry: clears this build's crash marker and attempts the
+     * load again. Takes effect on the next audio-sink reconfiguration.
+     */
+    fun retryLoad(
+        context: android.content.Context,
+        log: app.player.core.log.AppLogger = app.player.core.log.NoopAppLogger
+    ) {
+        synchronized(loadLock) {
+            loadAttempted = false
+            val fingerprint = android.os.Build.FINGERPRINT ?: ""
+            val envTag = if (fingerprint.isBlank()) "unknown" else fingerprint
+            val version = try {
+                androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(
+                    context.packageManager.getPackageInfo(context.packageName, 0)
+                )
+            } catch (_: Throwable) { 0L }
+            val marker = java.io.File(context.filesDir, crashMarkerName(version, envTag))
+            try {
+                marker.delete()
+            } catch (_: Throwable) { }
+            log.warn("PitchShift", "native voice engine retry requested; marker cleared")
+        }
+        ensureLoaded(context, log)
+    }
 }

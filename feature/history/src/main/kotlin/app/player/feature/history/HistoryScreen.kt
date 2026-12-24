@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,6 +32,7 @@ import app.player.ui.common.formatDate
 import app.player.ui.common.FileInfoDialog
 import app.player.ui.common.LongPressSheet
 import app.player.playback.client.PlayerConnection
+import kotlinx.coroutines.launch
 
 @Composable
 fun HistoryScreen(
@@ -48,6 +50,12 @@ fun HistoryScreen(
         factory = feature.viewModelFactory()
     )
     val entries by vm.entries.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    val entryKeys = remember(entries) { entries.map { it.media.key } }
+    val positionRows by remember(entryKeys) { vm.positions(entryKeys) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val positions = remember(positionRows) { positionRows.associate { it.mediaKey to it.positionMs } }
 
     var sheetItem by remember { mutableStateOf<UiMedia?>(null) }
     var infoItem by remember { mutableStateOf<UiMedia?>(null) }
@@ -57,10 +65,13 @@ fun HistoryScreen(
         val items = entries.map { it.media }.filter { it.type == entity.type }
         val index = items.indexOfFirst { it.key == entity.key }
         if (index < 0) return
-        onOpenPlayer(entity.type)
         conn.launchDurable {
-
-            conn.playItems(items, index, app.player.core.model.PlaybackQueueContext.History.encode(), startOver)
+            // H6/BUG-2: navigate only after the player accepted the queue; a
+            // rejected request leaves the user on History instead of a black screen.
+            val ok = conn.playItems(
+                items, index, app.player.core.model.PlaybackQueueContext.History.encode(), startOver
+            )
+            if (ok) onOpenPlayer(entity.type)
         }
     }
 
@@ -91,7 +102,15 @@ fun HistoryScreen(
                 conn.launchDurable { conn.playNext(entity) }
             },
 
-            onDelete = { onDelete(entity, false); sheetItem = null },
+            onDelete = {
+                val target = entity
+                sheetItem = null
+                // H6: warn when other copies of this file stay in the library.
+                scope.launch {
+                    val count = feature.info.copyCounts(listOf(target.key))[target.key] ?: 0
+                    onDelete(target, count > 1)
+                }
+            },
             onInfo = { infoItem = entity; sheetItem = null },
             onShare = { onShare(entity); sheetItem = null },
             onRename = { onRename(entity); sheetItem = null }
@@ -130,6 +149,9 @@ fun HistoryScreen(
                         MediaRow(
                             thumbLoader = feature.thumbs,
                             entity = entry.media,
+                            progress = positions[entry.media.key]
+                                ?.takeIf { entry.media.durationMs > 0 }
+                                ?.let { (it.toFloat() / entry.media.durationMs).coerceIn(0f, 1f) },
                             onClick = { playFrom(entry.media) },
                             onLongClick = { sheetItem = entry.media }
                         )

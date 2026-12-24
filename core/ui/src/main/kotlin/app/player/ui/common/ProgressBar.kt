@@ -175,20 +175,24 @@ fun MediaProgressBar(
         val y = size.height / 2f
         val strokePx = stroke.toPx()
         val radius = thumbRadius.toPx()
-        val activeEnd = size.width * display
+        // Inset the track by the thumb radius so the thumb circle is never
+        // clipped at 0% / 100%.
+        val trackStart = radius
+        val trackEnd = size.width - radius
+        val activeEnd = trackStart + (trackEnd - trackStart) * display
 
         drawLine(
             color = inactiveColor,
-            start = Offset(0f, y),
-            end = Offset(size.width, y),
+            start = Offset(trackStart, y),
+            end = Offset(trackEnd, y),
             strokeWidth = strokePx,
             cap = StrokeCap.Round
         )
 
-        if (activeEnd > 0f) {
+        if (activeEnd > trackStart) {
             drawLine(
                 color = activeColor,
-                start = Offset(0f, y),
+                start = Offset(trackStart, y),
                 end = Offset(activeEnd, y),
                 strokeWidth = strokePx,
                 cap = StrokeCap.Round

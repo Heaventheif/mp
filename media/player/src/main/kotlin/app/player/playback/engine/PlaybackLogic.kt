@@ -10,8 +10,10 @@ fun computeSavedPosition(positionMs: Long, durationMs: Long): Long? = when {
     else -> positionMs
 }
 
+// M19: audio keeps variable speed too; only the pitch stays 1x for video
+// (the pitch processor only handles audio sessions).
 fun paramsFor(isVideo: Boolean, speed: Float, audioPitch: Float): PlaybackParameters =
-    PlaybackParameters(if (isVideo) speed else 1f, if (isVideo) 1f else audioPitch)
+    PlaybackParameters(speed, if (isVideo) 1f else audioPitch)
 
 fun transitionPlaybackParameters(
     isVideo: Boolean,

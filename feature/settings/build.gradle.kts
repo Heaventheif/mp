@@ -34,6 +34,9 @@ dependencies {
 
     implementation(project(":domain:playback"))
 
+    // SAF folder lifecycle: atomic media/permission cleanup + refresh after add.
+    implementation(project(":domain:library"))
+
     implementation(project(":core:android"))
 
     implementation(platform(libs.compose.bom))

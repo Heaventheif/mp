@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.player.core.model.AudioFxState
+import app.player.core.model.EqualizerInfo
 import app.player.domain.AudioFxRepository
 import app.player.playback.client.PlayerConnection
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,7 @@ class AudioFxViewModel internal constructor(
     private val isConnected: StateFlow<Boolean>,
     private val isPlaying: StateFlow<Boolean>,
     private val setPitch: (Float) -> Unit,
+    private val retryNativeEngine: () -> Unit = {},
     private val audioFxStore: AudioFxRepository,
     private val appScope: CoroutineScope,
     private val connectTimeoutMs: Long,
@@ -41,7 +43,9 @@ class AudioFxViewModel internal constructor(
         currentKey = conn.currentKey,
         isConnected = conn.isConnected,
         isPlaying = conn.isPlaying,
-        setPitch = { conn.setPitch(it) },
+        // Live-only: this VM persists pitch through persist() (single writer).
+        setPitch = { conn.setPitchLive(it) },
+        retryNativeEngine = { conn.retryNativeVoiceEngine() },
         audioFxStore = audioFxStore,
         appScope = appScope,
         connectTimeoutMs = CONNECT_TIMEOUT_MS,
@@ -52,9 +56,14 @@ class AudioFxViewModel internal constructor(
 
         val local: AudioFxState? = null,
 
-        val eqInfo: Bundle? = null,
+        // Immutable, Compose-stable snapshot (M5) instead of a raw Bundle.
+        val eqInfo: EqualizerInfo? = null,
 
-        val eqRetrying: Boolean = true
+        val eqRetrying: Boolean = true,
+
+        // Bumped whenever a native-engine retry was requested; lets the screen
+        // show feedback and the watcher refresh eqInfo even while paused.
+        val nativeRetryTick: Long = 0L
     )
 
     private val _ui = MutableStateFlow(UiState())
@@ -65,6 +74,10 @@ class AudioFxViewModel internal constructor(
 
     // Serializes read-merge-write so concurrent persists cannot overwrite each other.
     private val writeMutex = kotlinx.coroutines.sync.Mutex()
+
+    // Bumped on every native-engine retry request; the eqInfo watcher wakes
+    // immediately and refreshes even while paused.
+    private val nativeRetryTick = MutableStateFlow(0L)
 
     private companion object {
         /** Wait slice before retrying a not-yet-connected player. */
@@ -104,9 +117,9 @@ class AudioFxViewModel internal constructor(
                 var attempts = 0
                 var lostConnection = false
                 while (attempts < 33 && isActive) {
-                    val info = equalizerInfo()
+                    val info = parseEqualizerInfo(equalizerInfo())
                     _ui.update { it.copy(eqInfo = info) }
-                    if (info?.getFloatArray("freqs") != null) {
+                    if (info?.freqs != null) {
                         break
                     }
                     if (info == null &&
@@ -126,21 +139,30 @@ class AudioFxViewModel internal constructor(
                 // disconnected or idle with no media key change. A key change
                 // refreshes immediately. A connection timeout restarts the wait.
                 var lastKey = currentKey.value
+                var lastRetryTick = nativeRetryTick.value
                 while (isActive) {
                     if (!isConnected.value) {
                         if (withTimeoutOrNull(connectTimeoutMs) { awaitConnected() } == null) {
                             break
                         }
                     }
-                    if (currentKey.value == lastKey) {
-                        delay(refreshIntervalMs)
-                    }
+                    val retryTick = nativeRetryTick.value
+                    val retryChanged = retryTick != lastRetryTick
+                    lastRetryTick = retryTick
                     val keyChanged = currentKey.value != lastKey
                     lastKey = currentKey.value
+                    if (retryChanged) _ui.update { it.copy(nativeRetryTick = retryTick) }
+                    if (!keyChanged && !retryChanged) {
+                        // Sleep one slice, but wake as soon as a native retry is
+                        // requested so the banner refreshes even while paused.
+                        withTimeoutOrNull(refreshIntervalMs) {
+                            nativeRetryTick.first { it > retryTick }
+                        }
+                    }
                     if (!isConnected.value) continue
-                    if (!keyChanged && !isPlaying.value) continue
+                    if (!keyChanged && !isPlaying.value && !retryChanged) continue
 
-                    val info = equalizerInfo()
+                    val info = parseEqualizerInfo(equalizerInfo())
                     // A transient null (controller reconnecting) must not clear a
                     // working snapshot.
                     if (info != null) _ui.update { it.copy(eqInfo = info) }
@@ -178,5 +200,19 @@ class AudioFxViewModel internal constructor(
 
     fun setPitchLive(pitch: Float) {
         setPitch(pitch)
+    }
+
+    /**
+     * Retries the native voice engine now (clears the in-process crash marker)
+     * and forces an eqInfo refresh even while paused, so the availability
+     * banner updates right away.
+     */
+    fun retryNativeVoiceEngine() {
+        nativeRetryTick.value += 1L
+        retryNativeEngine()
+    }
+
+    fun clearRetryFeedback() {
+        _ui.update { it.copy(nativeRetryTick = 0L) }
     }
 }

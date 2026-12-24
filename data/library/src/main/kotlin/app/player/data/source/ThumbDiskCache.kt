@@ -40,6 +40,11 @@ class ThumbDiskCache<T>(
         return t
     }
 
+    /** Drops the cached size accounting so the next usage read re-scans the dir. */
+    fun invalidateStats() {
+        totalBytes = -1L
+    }
+
     fun key(source: Int, type: Int, uri: String, px: Int, dateModifiedSec: Long, sizeBytes: Long): String =
         sha256Hex("v1|$source|$type|$uri|$px|$dateModifiedSec|$sizeBytes")
 

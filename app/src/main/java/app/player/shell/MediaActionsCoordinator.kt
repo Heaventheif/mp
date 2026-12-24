@@ -36,6 +36,7 @@ class MediaActionsUiState(
     val pendingDeleteManyResumeKeys: MutableState<String?>,
 
     val deletePathHint: MutableState<String?>,
+    val deleteHiddenCopies: MutableState<Boolean>,
     val deleteManyHiddenCopies: MutableState<Boolean>
 )
 
@@ -87,6 +88,7 @@ class MediaActionsCoordinator internal constructor(
 
     private val deleteTarget get() = state.deleteTarget
     private val deletePathHint get() = state.deletePathHint
+    private val deleteHiddenCopies get() = state.deleteHiddenCopies
     private val renameTarget get() = state.renameTarget
     private val deleteManyTarget get() = state.deleteManyTarget
     private val deleteManyHiddenCopies get() = state.deleteManyHiddenCopies
@@ -104,6 +106,8 @@ class MediaActionsCoordinator internal constructor(
 
     private val deleteManyInFlight = AtomicBoolean(false)
 
+    private val renameInFlight = AtomicBoolean(false)
+
     private fun afterDeleted(key: String) {
         scope.launch {
             deleteMedia.cleanupAfterDelete(key)
@@ -111,9 +115,10 @@ class MediaActionsCoordinator internal constructor(
         }
     }
 
-    fun onDeleteRequested(entity: UiMedia, pathHint: String? = null) {
+    fun onDeleteRequested(entity: UiMedia, pathHint: String? = null, hiddenCopies: Boolean = false) {
         deleteTarget.value = entity
         deletePathHint.value = pathHint
+        deleteHiddenCopies.value = hiddenCopies
     }
 
     fun onDeleteManyRequested(items: List<UiMedia>, hiddenCopies: Boolean = false) {
@@ -125,6 +130,7 @@ class MediaActionsCoordinator internal constructor(
 
     fun confirmDelete(target: UiMedia) {
         deletePathHint.value = null
+        deleteHiddenCopies.value = false
         performDelete(target)
         deleteTarget.value = null
     }
@@ -132,11 +138,13 @@ class MediaActionsCoordinator internal constructor(
     fun dismissDelete() {
         deleteTarget.value = null
         deletePathHint.value = null
+        deleteHiddenCopies.value = false
     }
 
     fun confirmDeleteMany(targets: List<UiMedia>) {
         performDeleteMany(targets)
         deleteManyTarget.value = emptyList()
+        deleteManyHiddenCopies.value = false
     }
 
     fun dismissDeleteMany() {
@@ -307,8 +315,9 @@ class MediaActionsCoordinator internal constructor(
     }
 
     fun performRename(entity: UiMedia, newName: String, isRetry: Boolean = false) {
+        if (!renameInFlight.compareAndSet(false, true)) return
         scope.launch {
-
+          try {
             when (val outcome = mediaActions.rename(entity, newName, isRetry)) {
                 is MediaActions.RenameOutcome.Done -> {
 
@@ -321,6 +330,9 @@ class MediaActionsCoordinator internal constructor(
 
                 MediaActions.RenameOutcome.InvalidName ->
                     notifyUser(R.string.rename_bad_name)
+
+                MediaActions.RenameOutcome.ExtensionChanged ->
+                    notifyUser(R.string.rename_extension_changed)
 
                 is MediaActions.RenameOutcome.NeedsConsent -> {
                     withContext(Dispatchers.Main) {
@@ -340,6 +352,9 @@ class MediaActionsCoordinator internal constructor(
                 MediaActions.RenameOutcome.Failed ->
                     notifyUser(R.string.rename_failed)
             }
+          } finally {
+              renameInFlight.set(false)
+          }
         }
     }
 

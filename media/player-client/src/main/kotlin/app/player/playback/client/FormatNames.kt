@@ -4,47 +4,62 @@ import androidx.media3.common.Format
 
 data class UnsupportedFormat(val trackType: Int, val names: List<String>)
 
-fun friendlyFormatName(format: Format): String {
-    val mime = (format.sampleMimeType ?: format.containerMimeType ?: "").lowercase()
+/** MIME-only friendly name (shared by track formats and plain UI metadata). */
+fun friendlyFormatName(mime: String, codecs: String? = null): String {
+    val m = mime.lowercase()
     return when {
-        mime.startsWith("audio/vnd.dts.uhd") -> "DTS:X"
-        mime.startsWith("audio/vnd.dts.hd;profile=lbr") -> "DTS Express"
-        mime.startsWith("audio/vnd.dts.hd") -> "DTS-HD"
-        mime.startsWith("audio/vnd.dts") -> "DTS"
-        mime == "audio/eac3-joc" -> "Dolby Atmos (E-AC-3 JOC)"
-        mime == "audio/eac3" -> "Dolby Digital Plus (E-AC-3)"
-        mime == "audio/ac3" -> "Dolby Digital (AC-3)"
-        mime == "audio/ac4" -> "Dolby AC-4"
-        mime == "audio/true-hd" -> "Dolby TrueHD"
-        mime == "audio/mpeg-l2" -> "MP2"
-        mime == "audio/mpeg-l1" -> "MP1"
-        mime == "audio/mpeg" -> "MP3"
-        mime == "audio/mp4a-latm" -> "AAC"
-        mime == "audio/opus" -> "Opus"
-        mime == "audio/vorbis" -> "Vorbis"
-        mime == "audio/flac" -> "FLAC"
-        mime == "audio/alac" -> "ALAC"
-        mime == "audio/amr" || mime == "audio/3gpp" -> "AMR-NB"
-        mime == "audio/amr-wb" -> "AMR-WB"
-        mime == "audio/raw" -> "PCM"
-        mime == "audio/x-ms-wma" || mime.startsWith("audio/x-wma") -> "WMA"
-        mime == "video/hevc" -> "HEVC (H.265)"
-        mime == "video/dolby-vision" -> "Dolby Vision"
-        mime == "video/avc" -> "H.264 (AVC)"
-        mime == "video/av01" -> "AV1"
-        mime == "video/x-vnd.on2.vp9" -> "VP9"
-        mime == "video/x-vnd.on2.vp8" -> "VP8"
-        mime == "video/mpeg2" -> "MPEG-2"
-        mime == "video/mp4v-es" -> "MPEG-4 Part 2"
-        mime == "video/divx" -> "DivX"
-        mime == "video/x-ms-wmv" || mime == "video/wvc1" -> "WMV"
-        mime.isNotEmpty() -> {
-            val raw = mime.substringAfter('/').removePrefix("x-").removePrefix("vnd.")
+        m.startsWith("audio/vnd.dts.uhd") -> "DTS:X"
+        m.startsWith("audio/vnd.dts.hd;profile=lbr") -> "DTS Express"
+        m.startsWith("audio/vnd.dts.hd") -> "DTS-HD"
+        m.startsWith("audio/vnd.dts") -> "DTS"
+        m == "audio/eac3-joc" -> "Dolby Atmos (E-AC-3 JOC)"
+        m == "audio/eac3" -> "Dolby Digital Plus (E-AC-3)"
+        m == "audio/ac3" -> "Dolby Digital (AC-3)"
+        m == "audio/ac4" -> "Dolby AC-4"
+        m == "audio/true-hd" -> "Dolby TrueHD"
+        m == "audio/mpeg-l2" -> "MP2"
+        m == "audio/mpeg-l1" -> "MP1"
+        m == "audio/mpeg" -> "MP3"
+        m == "audio/mp4a-latm" -> "AAC"
+        m == "audio/opus" -> "Opus"
+        m == "audio/vorbis" -> "Vorbis"
+        m == "audio/flac" -> "FLAC"
+        m == "audio/alac" -> "ALAC"
+        m == "audio/amr" || m == "audio/3gpp" -> "AMR-NB"
+        m == "audio/amr-wb" -> "AMR-WB"
+        m == "audio/raw" -> "PCM"
+        m == "audio/x-wav" || m == "audio/wav" || m == "audio/vnd.wave" -> "WAV"
+        m == "audio/x-flac" -> "FLAC"
+        m == "audio/x-ms-wma" || m.startsWith("audio/x-wma") -> "WMA"
+        m == "video/hevc" -> "HEVC (H.265)"
+        m == "video/dolby-vision" -> "Dolby Vision"
+        m == "video/avc" -> "H.264 (AVC)"
+        m == "video/av01" -> "AV1"
+        m == "video/x-vnd.on2.vp9" -> "VP9"
+        m == "video/x-vnd.on2.vp8" -> "VP8"
+        m == "video/mpeg2" -> "MPEG-2"
+        m == "video/mp4v-es" -> "MPEG-4 Part 2"
+        m == "video/divx" -> "DivX"
+        m == "video/mp4" -> "MP4"
+        m == "video/quicktime" -> "MOV"
+        m == "video/x-msvideo" -> "AVI"
+        m == "video/x-flv" -> "FLV"
+        m == "video/x-matroska" -> "Matroska (MKV)"
+        m == "video/webm" -> "WebM"
+        m == "video/3gpp" -> "3GP"
+        m == "video/mp2t" -> "MPEG-TS"
+        m == "video/x-ms-wmv" || m == "video/wvc1" -> "WMV"
+        m.isNotEmpty() -> {
+            val raw = m.substringAfter('/').removePrefix("x-").removePrefix("vnd.")
                 .substringBefore(';').uppercase()
-            val codecs = format.codecs
             if (!codecs.isNullOrBlank()) "$raw ($codecs)" else raw
         }
 
-        else -> format.codecs?.takeIf { it.isNotBlank() } ?: "?"
+        else -> codecs?.takeIf { it.isNotBlank() } ?: "?"
     }
 }
+
+fun friendlyFormatName(format: Format): String = friendlyFormatName(
+    format.sampleMimeType ?: format.containerMimeType ?: "",
+    format.codecs
+)

@@ -83,9 +83,10 @@ class LibraryScreenState(
 fun rememberLibraryScreenState(type: MediaType): LibraryScreenState {
 
     val browse = rememberSaveable(type) { mutableStateOf<String?>(null) }
-    val searchOpen = rememberSaveable { mutableStateOf(false) }
-    val query = rememberSaveable { mutableStateOf("") }
-    val debounced = rememberSaveable { mutableStateOf("") }
+    // M6: keyed by type so audio/video search state never leaks across tabs.
+    val searchOpen = rememberSaveable(type) { mutableStateOf(false) }
+    val query = rememberSaveable(type) { mutableStateOf("") }
+    val debounced = rememberSaveable(type) { mutableStateOf("") }
     val setSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
     val selectedKeys = rememberSaveable(type, stateSaver = setSaver) { mutableStateOf(emptySet<String>()) }
     val selectedFolders = rememberSaveable(type, stateSaver = setSaver) { mutableStateOf(emptySet<String>()) }

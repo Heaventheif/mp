@@ -55,6 +55,8 @@
     <string name="subtitle">Subtitles</string>
     <string name="subtitle_delay">Subtitle timing</string>
     <string name="subtitle_delay_minus">−0.5</string>
+        <string name="subtitle_delay_minus_fine">−0.1</string>
+    <string name="subtitle_delay_plus_fine">+0.1</string>
     <string name="subtitle_delay_plus">+0.5</string>
     <string name="subtitle_delay_reset">Reset</string>
     <string name="subtitle_delay_value_fmt">%+.1fs</string>

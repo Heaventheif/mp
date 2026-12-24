@@ -69,7 +69,11 @@ fun AppNavHost(
     deps: NavHostDeps,
     permissions: AppPermissionsState,
     actions: MediaActionsCoordinator,
-    messages: AppMessagesState
+    messages: AppMessagesState,
+    // H7: true while an external VIEW/SEND request is still being accepted; the
+    // auto-stop effect must not kill that pre-existing/restored item on the frames
+    // before AppRoot pushes the player screen.
+    externalPlayPending: Boolean = false
 ) {
     val entryViewModelHolder: NavEntryViewModelHolder = viewModel()
     val scope = rememberCoroutineScope()
@@ -97,8 +101,8 @@ fun AppNavHost(
 
     // Turning background video off while a video plays on another screen must not
     // leave audio playing with no visible video.
-    LaunchedEffect(videoBackgroundAudio, screen, mediaType, hasItem) {
-        if (videoBackgroundAudio == false && hasItem && mediaType == 1 &&
+    LaunchedEffect(videoBackgroundAudio, screen, mediaType, hasItem, externalPlayPending) {
+        if (!externalPlayPending && videoBackgroundAudio == false && hasItem && mediaType == 1 &&
             screen !is Screen.VideoPlayer
         ) {
             conn.stopPlayback()
@@ -148,6 +152,13 @@ fun AppNavHost(
         ) { padding ->
 
             val stateHolder = rememberSaveableStateHolder()
+            // Drop saved UI state of popped entries so the holder does not grow forever.
+            val previouslyActive = remember { mutableSetOf<String>() }
+            SideEffect {
+                (previouslyActive - activeEntryKeys).forEach { stateHolder.removeState(it) }
+                previouslyActive.clear()
+                previouslyActive.addAll(activeEntryKeys)
+            }
             Box(
                 Modifier
                     .fillMaxSize()
@@ -175,7 +186,7 @@ fun AppNavHost(
                             onDelete = { entity, hiddenCopies ->
 
                                 val path = deps.deleteMedia.deletePathHint(entity)
-                                actions.onDeleteRequested(entity, path.takeIf { hiddenCopies })
+                                actions.onDeleteRequested(entity, path, hiddenCopies)
                             },
                             onShare = { actions.share(it) },
                             onRename = { actions.onRenameRequested(it) },

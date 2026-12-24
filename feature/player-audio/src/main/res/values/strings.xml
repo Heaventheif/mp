@@ -10,7 +10,9 @@
     <string name="eq_not_supported">غير مدعوم على هذا الجهاز</string>
     <string name="eq_preset">الإعداد الجاهز</string>
     <string name="eq_reset">استعادة الافتراضي</string>
-    <string name="eq_title">الصوت</string>
+    <string name="eq_title">المعادل الصوتي</string>
+    <string name="eq_master">تمكين التأثيرات</string>
+    <string name="eq_preamp">تعزيز مستوى الصوت</string>
     <string name="eq_virtualizer">المؤثر المكاني</string>
     <string name="hz_value">%1$d هرتز</string>
     <string name="next">التالي</string>
@@ -46,5 +48,7 @@
     <string name="voice_manual">يدوي</string>
     <string name="voice_monster">وحش</string>
     <string name="voice_normal">طبيعي</string>
+        <string name="voice_retry_sent">أُرسلت إعادة المحاولة؛ يسري الأثر عند المسار التالي أو إعادة تهيئة الصوت</string>
+    <string name="voice_retry_native">إعادة محاولة محرّك الصوت الأصلي</string>
     <string name="voice_preset">شخصية الصوت</string>
 </resources>

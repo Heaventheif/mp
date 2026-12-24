@@ -47,8 +47,14 @@ internal class FeatureGraph(
 
     internal val settingsFeature by lazy {
         SettingsFeature(
-            data.shellPrefs, data.subtitlePrefs, data.subServerStore,
-            data.playbackPrefs, appScope
+            general = data.shellPrefs,
+            subtitles = data.subtitlePrefs,
+            subServer = data.subServerStore,
+            playback = data.playbackPrefs,
+            storage = data.libraryPrefs,
+            cache = data.cacheManager,
+            library = data.libraryRepo,
+            scope = appScope
         )
     }
 

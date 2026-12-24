@@ -7,7 +7,9 @@ data class VideoPrefs(
 
     val subBottom: Float? = null,
 
-    val rotate: Int = 1,
+    // M12: 0 = AUTO (sensor/smart orientation) so a 16:9 movie opens in
+    // landscape instead of being forced upright in portrait.
+    val rotate: Int = 0,
 
     val aspect: Int = 3,
 

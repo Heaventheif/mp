@@ -3,6 +3,7 @@ package app.player.shell.mini
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,14 +59,21 @@ fun MiniPlayerBar(conn: PlayerConnection, onClick: () -> Unit) {
             ) {
 
                 MiniProgress(conn = conn)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TypeBadge(if (mediaType == 1) AppIcons.Video else AppIcons.Music)
-                    Spacer(Modifier.size(12.dp))
+                // On narrow phones the decorative badge loses to the title: hide
+                // it under 360.dp so the metadata and all four 48.dp transport
+                // controls keep usable width.
+                BoxWithConstraints {
+                    val showBadge = maxWidth >= 360.dp
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                    if (showBadge) {
+                        TypeBadge(if (mediaType == 1) AppIcons.Video else AppIcons.Music)
+                        Spacer(Modifier.size(12.dp))
+                    }
                     Column(Modifier.weight(1f)) {
                         CompositionLocalProvider(
                             LocalLayoutDirection provides contentDirection
@@ -88,6 +96,13 @@ fun MiniPlayerBar(conn: PlayerConnection, onClick: () -> Unit) {
                             }
                         }
                     }
+                    IconButton(onClick = { conn.previous() }) {
+                        Icon(
+                            imageVector = AppIcons.Previous,
+                            contentDescription = stringResource(R.string.previous),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     IconButton(onClick = { conn.togglePlayPause() }) {
                         Icon(
                             imageVector = if (isPlaying) AppIcons.Pause else AppIcons.Play,
@@ -103,6 +118,16 @@ fun MiniPlayerBar(conn: PlayerConnection, onClick: () -> Unit) {
                             contentDescription = stringResource(R.string.next),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
+                    }
+                    // U3: dismiss the mini player (stops playback); there was no
+                    // way to remove it without opening the player.
+                    IconButton(onClick = { conn.stopPlayback() }) {
+                        Icon(
+                            imageVector = AppIcons.Close,
+                            contentDescription = stringResource(R.string.mini_player_dismiss),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     }
                 }
             }

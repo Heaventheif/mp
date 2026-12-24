@@ -79,9 +79,11 @@ class SessionRestorer(
     suspend fun itemsForContext(context: PlaybackQueueContext): List<UiMedia> =
         when (context) {
             is PlaybackQueueContext.Library ->
+                // H6: the queue the user saw was collapsed; restore it collapsed too.
                 library.libraryNow(
                     context.type, context.sort, context.asc,
-                    context.query, context.folder, context.volume
+                    context.query, context.folder, context.volume,
+                    collapseCopies = true
                 )
 
             PlaybackQueueContext.History -> historyResolved()

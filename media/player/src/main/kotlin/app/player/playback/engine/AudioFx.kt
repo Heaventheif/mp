@@ -3,6 +3,7 @@ package app.player.playback.engine
 import app.player.core.suspendCatching
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
+import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
 import android.os.Bundle
 import androidx.media3.common.C
@@ -29,6 +30,7 @@ class AudioFx(
     private var eq: Equalizer? = null
     private var bass: BassBoost? = null
     private var virt: Virtualizer? = null
+    private var preamp: LoudnessEnhancer? = null
 
     @Volatile
     private var state = AudioFxState()
@@ -83,6 +85,7 @@ class AudioFx(
         eq = suspendCatching { Equalizer(0, sessionId) }.getOrNull()
         bass = suspendCatching { BassBoost(0, sessionId) }.getOrNull()
         virt = suspendCatching { Virtualizer(0, sessionId) }.getOrNull()
+        preamp = suspendCatching { LoudnessEnhancer(sessionId) }.getOrNull()
         apply()
     }
 
@@ -90,9 +93,11 @@ class AudioFx(
         suspendCatching { eq?.release() }
         suspendCatching { bass?.release() }
         suspendCatching { virt?.release() }
+        suspendCatching { preamp?.release() }
         eq = null
         bass = null
         virt = null
+        preamp = null
     }
 
     private fun apply() {
@@ -100,38 +105,51 @@ class AudioFx(
         val isVideo = player.currentMediaItem?.mediaMetadata
             ?.extras?.getInt(EXTRA_MEDIA_TYPE) == 1
 
-        player.pitchProcessor.setVoiceParams(if (isVideo) null else s.voiceParams())
+        // Master bypass: voice params and every audio effect are disabled when off.
+        player.pitchProcessor.setVoiceParams(if (isVideo || !s.enabled) null else s.voiceParams())
 
         eq?.let { e ->
             suspendCatching {
                 val range = e.bandLevelRange
                 val min = range[0].toInt()
                 val max = range[1].toInt()
-                val levels = AudioFxPresets.clampedToRange(computeBandLevels(e, s), min, max)
+                val levels = if (s.enabled) {
+                    AudioFxPresets.clampedToRange(computeBandLevels(e, s), min, max)
+                } else IntArray(e.numberOfBands.toInt())
                 for (i in levels.indices) {
                     suspendCatching { e.setBandLevel(i.toShort(), levels[i].toShort()) }
                 }
-                suspendCatching { e.enabled = levels.any { it != 0 } }
+                suspendCatching { e.enabled = s.enabled && levels.any { it != 0 } }
             }
         }
         bass?.let { b ->
             suspendCatching {
                 if (b.strengthSupported) {
-                    b.setStrength(s.bass.coerceIn(0, 1000).toShort())
-                    b.enabled = s.bass > 0
+                    b.setStrength((if (s.enabled) s.bass else 0).coerceIn(0, 1000).toShort())
+                    b.enabled = s.enabled && s.bass > 0
                 }
             }
         }
         virt?.let { v ->
             suspendCatching {
                 if (v.strengthSupported) {
-                    v.setStrength(s.virt.coerceIn(0, 1000).toShort())
-                    v.enabled = s.virt > 0
+                    v.setStrength((if (s.enabled) s.virt else 0).coerceIn(0, 1000).toShort())
+                    v.enabled = s.enabled && s.virt > 0
                 }
+            }
+        }
+        preamp?.let { p ->
+            suspendCatching {
+                p.setTargetGain((if (s.enabled) s.preamp else 0).coerceIn(0, PREAMP_MAX_MB))
+                p.enabled = s.enabled && s.preamp > 0
             }
         }
 
         if (stateKnown) onActiveChanged(s.isActiveFor(isVideo))
+    }
+
+    private companion object {
+        const val PREAMP_MAX_MB = 6000
     }
 
     private fun computeBandLevels(e: Equalizer, s: AudioFxState): IntArray {
@@ -167,6 +185,7 @@ class AudioFx(
                 putIntArray("range", intArrayOf(range[0].toInt(), range[1].toInt()))
                 putBoolean("bassSupported", bass?.strengthSupported == true)
                 putBoolean("virtSupported", virt?.strengthSupported == true)
+                putBoolean("preampSupported", preamp != null)
                 putBoolean("voiceFallback", voiceFallback != null)
                 putString("voiceFallbackReason", voiceFallback)
             }

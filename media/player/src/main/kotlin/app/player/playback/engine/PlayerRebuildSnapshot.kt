@@ -42,9 +42,9 @@ internal class PlayerRebuildSnapshot private constructor(
             val safeIndex = index.coerceIn(0, items.size - 1)
 
             val migrated = items.toMutableList()
-            if (wasVideo) {
-                migrated[safeIndex] = migrated[safeIndex].withInitialSpeed(liveSpeed)
-            }
+            // Keep live speed for audio rebuilds (FFmpeg audio fallback) too; pitch
+            // stays guarded by paramsFor(isVideo, ...).
+            migrated[safeIndex] = migrated[safeIndex].withInitialSpeed(liveSpeed)
             newPlayer.setMediaItems(migrated, safeIndex, position)
             newPlayer.repeatMode = repeat
             newPlayer.shuffleModeEnabled = shuffle

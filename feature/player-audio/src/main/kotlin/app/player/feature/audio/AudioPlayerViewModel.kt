@@ -68,13 +68,16 @@ class AudioPlayerViewModel(
         if (s.abStartMs < 0 || s.abEndMs <= s.abStartMs) return
         abLoop = viewModelScope.launch {
             while (true) {
-                delay(250)
+                // Tighter poll keeps the loop overshoot well under 100 ms.
+                delay(60)
 
                 if (!conn.isConnected.value) continue
                 val ended = conn.isEnded.value
 
                 if (ended && conn.durationMs.value >= s.abEndMs) {
                     conn.seekTo(s.abStartMs)
+                    // A-B loop must keep playing after the track end.
+                    conn.play()
                 } else if (conn.isPlaying.value && conn.positionMs.value >= s.abEndMs) {
                     conn.seekTo(s.abStartMs)
                 }

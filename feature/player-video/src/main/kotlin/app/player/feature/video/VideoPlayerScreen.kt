@@ -1,7 +1,12 @@
 package app.player.feature.video
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -31,6 +38,9 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -73,7 +83,9 @@ fun VideoPlayerScreen(
 
     val title by conn.title.collectAsStateWithLifecycle()
     val isPlaying by conn.isPlaying.collectAsStateWithLifecycle()
-    val duration by conn.durationMs.collectAsStateWithLifecycle()
+    val durationMsState = conn.durationMs.collectAsStateWithLifecycle()
+    val duration by durationMsState
+    val positionMsState = conn.positionMs.collectAsStateWithLifecycle()
     val speed by conn.speed.collectAsStateWithLifecycle()
     val videoSize by conn.videoSize.collectAsStateWithLifecycle()
 
@@ -105,8 +117,8 @@ fun VideoPlayerScreen(
     val brightnessState = remember { derivedStateOf { ui.brightness } }
 
     fun applyDelay(requestedUs: Long) {
-        // Same +/-5 s bound as the global delay in Settings.
-        val us = requestedUs.coerceIn(-5_000_000L, 5_000_000L)
+        // M13: wider +/-30 s bound for badly offset subtitle files.
+        val us = requestedUs.coerceIn(-30_000_000L, 30_000_000L)
         vm.applyDelay(us)
 
         conn.launchDurable { conn.setSubtitleDelay(us) }
@@ -128,6 +140,10 @@ fun VideoPlayerScreen(
             val ok = suspendCatching {
                 conn.attachExternalSubtitle(android.net.Uri.parse(saved), announce = false)
             }.getOrDefault(false)
+            // Guard on the current key: a slow parse that completes after the
+            // user skipped to another track must not fail the NEW track's
+            // choice (wiping its extSubUri) or hide its subtitles.
+            if (currentKeyNow != key) return@let
             if (!ok) vm.onSavedExternalFailed()
             else if (load.prefs.subEnabled == false) conn.setExternalVisible(false)
         }
@@ -249,7 +265,8 @@ fun VideoPlayerScreen(
     PipEffects(bridge, context, ui.aspectMode, videoSize, isPlaying, deps.pip, pipReceiver)
 
     val leavePlayer = {
-        if (!videoBackgroundAudio) conn.stopPlayback()
+        // H7: stop only on an explicit false; null (not yet loaded) must not kill playback.
+        if (videoBackgroundAudio == false) conn.stopPlayback()
         onBack()
     }
 
@@ -292,9 +309,37 @@ fun VideoPlayerScreen(
             )
 
             val holdPanGate = remember { HoldPanGate() }
+            // Focusable so hardware/TV keyboard events actually reach the
+            // preview key handler instead of dying as dead code on an
+            // unfocusable Box.
+            val keyboardFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+            LaunchedEffect(Unit) { keyboardFocusRequester.requestFocus() }
             Box(
                 Modifier
                     .fillMaxSize()
+                    .focusRequester(keyboardFocusRequester)
+                    .focusable()
+                    // U4: hardware/TV keyboard shortcuts: Space toggles playback,
+                    // arrow keys seek by the double-tap step (10 s).
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown ||
+                            locked
+                        ) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            androidx.compose.ui.input.key.Key.Spacebar -> {
+                                conn.togglePlayPause()
+                                controlsVisible = true
+                                true
+                            }
+                            androidx.compose.ui.input.key.Key.DirectionLeft -> {
+                                conn.seekBy(-10_000); true
+                            }
+                            androidx.compose.ui.input.key.Key.DirectionRight -> {
+                                conn.seekBy(10_000); true
+                            }
+                            else -> false
+                        }
+                    }
                     .videoTapGestures(
                         locked = locked,
                         mediaKey = currentKey,
@@ -310,6 +355,7 @@ fun VideoPlayerScreen(
                         // volume/subtitle drag is cancelled when the item changes and
                         // can never persist gesture values onto the NEW item's prefs.
                         mediaKey = currentKey,
+                        conn = conn,
                         bridge = bridge,
                         subtitleViewRef = subtitleViewRef,
                         bottomState = bottomState,
@@ -324,7 +370,7 @@ fun VideoPlayerScreen(
                     )
             )
 
-            GestureHints(holdMode, gestureMode, gestureValue, holdSpeedState)
+            GestureHints(holdMode, gestureMode, gestureValue, holdSpeedState, positionMsState, durationMsState)
 
             val playerStarting = (!isConnected || isBufferingOrIdle) && !connectFailed
             if (playerStarting && !inPip) {
@@ -343,7 +389,12 @@ fun VideoPlayerScreen(
                 )
             }
 
-            if (controlsVisible && !locked && !inPip) {
+            // U3: controls fade in/out instead of popping abruptly.
+            AnimatedVisibility(
+                visible = controlsVisible && !locked && !inPip,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(180))
+            ) {
                 Column(Modifier.fillMaxSize()) {
 
                     VideoTopBar(
@@ -351,10 +402,10 @@ fun VideoPlayerScreen(
                         showMenu = showMenu,
                         onShowMenu = { showMenu = it },
                         speedValue = speed,
-                        videoBackgroundAudio = videoBackgroundAudio,
+                        videoBackgroundAudio = videoBackgroundAudio == true,
                         onBack = leavePlayer,
                         onToggleVideoBackgroundAudio = {
-                            vm.setVideoBackgroundAudio(!videoBackgroundAudio)
+                            vm.setVideoBackgroundAudio(videoBackgroundAudio != true)
                         },
                         onEnterPip = { enterPipMode(bridge, context, deps.pip, isPlaying, pipReceiver) },
                         onLock = { locked = true; controlsVisible = true },
@@ -392,7 +443,11 @@ fun VideoPlayerScreen(
         title = title,
         speed = speed,
         durationMs = duration,
-        subtitleStyle = subtitleStyle,
+        // The sheet slider starts from the effective bottom of THIS video
+        // (per-video subBottom or the global default), not the global fraction.
+        subtitleStyle = subtitleStyle.copy(
+            bottomMarginFraction = ui.subBottom ?: subtitleStyle.bottomMarginFraction
+        ),
         delayUs = subs.delayUs,
         aspectMode = ui.aspectMode,
         rotateMode = ui.rotateMode,
@@ -415,13 +470,7 @@ fun VideoPlayerScreen(
         onSaveStyleForVideo = { style ->
 
             vm.onStyleSavedForVideo(style)
-            vm.setSubtitleStyle(
-                globalStyle.copy(
-                    outlineFraction = style.outlineFraction,
-                    outlineColor = style.outlineColor,
-                    ignoreEmbedded = style.ignoreEmbedded
-                )
-            )
+            vm.setSubtitleStyle(mergeGlobalSubtitleStyle(globalStyle, style))
         },
 
         onMessage = onMessage

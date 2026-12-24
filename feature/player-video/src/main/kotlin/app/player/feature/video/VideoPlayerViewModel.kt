@@ -42,7 +42,9 @@ class VideoPlayerViewModel(
         val loadedKey: String? = null,
         val loadedPrefs: VideoPrefs? = null,
         val aspectMode: Int = 3,
-        val rotateMode: Int = 1,
+        // M12: AUTO default so a widescreen video is not forced portrait before
+        // per-video preferences load.
+        val rotateMode: Int = 0,
         val brightness: Float = -1f,
         val subBottom: Float? = null,
         val userBottom: Float? = null
@@ -57,8 +59,10 @@ class VideoPlayerViewModel(
     val holdSpeed: StateFlow<Float> =
         playbackSettings.holdSpeed.stateIn(viewModelScope, SharingStarted.Eagerly, 2f)
 
-    val videoBackgroundAudio: StateFlow<Boolean> =
-        playbackSettings.videoBackgroundAudio.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    // H7: null until DataStore emits; a cold-start Back press must not read the
+    // default false and stop playback the user explicitly keeps in background.
+    val videoBackgroundAudio: StateFlow<Boolean?> =
+        playbackSettings.videoBackgroundAudio.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val globalSubtitleStyle: StateFlow<SubtitleStyle> =
         subtitleSettings.subtitleStyle.stateIn(viewModelScope, SharingStarted.Eagerly, SubtitleStyle())

@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,9 +36,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.player.feature.about.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.player.ui.common.AppIcons
 import app.player.ui.common.ScreenHeader
+
+/** A third-party row plus the bundled raw resource with its full license text. */
+private data class LicenseEntry(
+    val componentRes: Int,
+    val licenseLabel: String,
+    val rawRes: Int
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,7 +59,17 @@ fun AboutScreenContent(onBack: () -> Unit, feature: AboutFeature) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load() }
 
-    var showLgpl by remember { mutableStateOf(false) }
+    // FFmpeg 6.0 is built with --enable-version3, so it is LGPL-3.0+ (THIRD_PARTY_NOTICES.md).
+    val licenses = listOf(
+        LicenseEntry(R.string.license_ffmpeg, "LGPL-3.0+", R.raw.lgpl3_license),
+        LicenseEntry(R.string.license_nextlib, "GPL-3.0", R.raw.gpl3_license),
+        LicenseEntry(R.string.license_libvpx, "BSD-3-Clause", R.raw.bsd3_libvpx_license),
+        LicenseEntry(R.string.license_dav1d, "BSD-2-Clause", R.raw.bsd2_dav1d_license),
+        LicenseEntry(R.string.license_signalsmith, "MIT", R.raw.mit_signalsmith_license),
+        LicenseEntry(R.string.license_androidx, "Apache-2.0", R.raw.apache2_license)
+    )
+
+    var openLicense by remember { mutableStateOf<LicenseEntry?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
@@ -95,16 +114,13 @@ fun AboutScreenContent(onBack: () -> Unit, feature: AboutFeature) {
                     .padding(bottom = 4.dp)
             )
             Column(Modifier.fillMaxWidth()) {
-                LicenseRow(
-                    component = stringResource(R.string.license_ffmpeg),
-                    license = "LGPL-2.1+",
-                    onView = { showLgpl = true }
-                )
-                LicenseRow(stringResource(R.string.license_nextlib), "GPL-3.0", null)
-                LicenseRow(stringResource(R.string.license_libvpx), "BSD-3-Clause", null)
-                LicenseRow(stringResource(R.string.license_dav1d), "BSD-2-Clause", null)
-                LicenseRow(stringResource(R.string.license_signalsmith), "MIT", null)
-                LicenseRow(stringResource(R.string.license_androidx), "Apache-2.0", null)
+                licenses.forEach { entry ->
+                    LicenseRow(
+                        component = stringResource(entry.componentRes),
+                        license = entry.licenseLabel,
+                        onView = { openLicense = entry }
+                    )
+                }
             }
             Spacer(Modifier.size(12.dp))
             Text(
@@ -134,20 +150,28 @@ fun AboutScreenContent(onBack: () -> Unit, feature: AboutFeature) {
         }
     }
 
-    if (showLgpl) {
-        LgplLicenseSheet(onDismiss = { showLgpl = false })
+    openLicense?.let { entry ->
+        LicenseTextSheet(
+            licenseLabel = entry.licenseLabel,
+            rawRes = entry.rawRes,
+            onDismiss = { if (openLicense == entry) openLicense = null }
+        )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LgplLicenseSheet(onDismiss: () -> Unit) {
+private fun LicenseTextSheet(
+    licenseLabel: String,
+    rawRes: Int,
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
 
     // Read off the main thread; the sheet shows an empty list until loaded.
-    val lines: List<String> by androidx.compose.runtime.produceState(emptyList<String>()) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            context.resources.openRawResource(R.raw.lgpl2_1_license)
+    val lines: List<String> by produceState(emptyList<String>(), rawRes) {
+        value = withContext(Dispatchers.IO) {
+            context.resources.openRawResource(rawRes)
                 .bufferedReader(Charsets.UTF_8)
                 .use { it.readLines() }
         }
@@ -157,7 +181,7 @@ private fun LgplLicenseSheet(onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         Text(
-            stringResource(R.string.lgpl_viewer_title),
+            stringResource(R.string.license_viewer_title, licenseLabel),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)

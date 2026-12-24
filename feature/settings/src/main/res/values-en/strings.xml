@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_delay_reset">Reset</string>
+    <string name="settings_delay_plus">+0.5</string>
+    <string name="settings_delay_minus">−0.5</string>
+    <string name="settings_global_delay_desc">Initial offset applied to all subtitles, in seconds</string>
+    <string name="settings_global_delay">Global subtitle delay</string>
+    <string name="settings_cache_clear_failed">Failed to clear the cache</string>
+    <string name="settings_saf_permission_failed">Could not take folder permission</string>
+    <string name="settings_cache_cleared">Cache cleared</string>
+    <string name="settings_cache_clear">Clear cache</string>
+    <string name="settings_cache_usage">Usage: %1$s</string>
+    <string name="settings_cache">Cache</string>
+    <string name="settings_saf_remove">Remove</string>
+    <string name="settings_saf_add">Add folder</string>
+    <string name="settings_saf_folders_desc">Extra folders scanned through the Storage Access Framework</string>
+    <string name="settings_saf_folders">External SAF folders</string>
+    <string name="settings_show_hidden_desc">Include dot-prefixed and non-indexed files in the library</string>
+    <string name="settings_show_hidden">Show hidden files</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_video_audio_desc">Keep audio playing after leaving the video screen</string>
+    <string name="settings_video_audio">Play video audio in background</string>
+    <string name="settings_default_speed_desc">Default speed applied when a new file starts</string>
+    <string name="settings_playback">Playback</string>
     <string name="settings">Settings</string>
     <string name="settings_edit">Edit</string>
     <string name="settings_general">General</string>
@@ -14,6 +36,9 @@
     <string name="settings_pref_sub_none">No preference</string>
     <string name="settings_send_hash">Send file fingerprint for exact matching</string>
     <string name="settings_send_hash_desc">Sends a 16-hex-digit fingerprint to the server for exact matching — disable it if you prefer not to</string>
+        <string name="settings_lang_desc">Interface language of the app</string>
+        <string name="sub_server_clear_confirm_title">Clear server settings?</string>
+        <string name="sub_server_clear_confirm_text">The server address and the saved token will be removed from this device.</string>
     <string name="sub_server_clear">Clear</string>
     <string name="sub_server_desc">Paste the subtitle server URL and the secret token (X-App-Token) used by "Download subtitles online". Only https is accepted.</string>
     <string name="sub_server_hide">Hide</string>
@@ -31,5 +56,6 @@
     <string name="sub_server_url_example">https://example.onrender.com</string>
     <string name="subtitle">Subtitles</string>
     <string name="subtitle_style">Subtitle style</string>
+    <string name="value_multiplier">×%s</string>
     <string name="value_multiplier_suffix">%s×</string>
 </resources>

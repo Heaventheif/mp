@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -90,11 +88,12 @@ fun OnlineSubtitleSheet(
         title = stringResource(R.string.sub_online_title)
     ) {
 
+        // KeyboardAwareSheet already applies imePadding() on the Surface and
+        // navigationBarsPadding() on the content Column; duplicating them here
+        // made the sheet jump by 2x IME + 2x nav-bar height when typing.
         Column(
             Modifier
                 .padding(horizontal = 20.dp)
-                .imePadding()
-                .navigationBarsPadding()
         ) {
 
             OutlinedTextField(

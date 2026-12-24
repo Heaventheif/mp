@@ -40,7 +40,7 @@ internal fun isVideoDecoderErrorAttribution(
 
 /**
  * True when a decoder error belongs to the AUDIO path. When rendererFormat (and
- * thus its MIME type) is null, the renderer name is consulted so a video
+ * thus its MIME type) is null, the renderer name is consulted so a video or text
  * renderer failure is NEVER classified as an audio failure; unknown renderers
  * keep the established audio treatment (escalate to the audio transcode path).
  */
@@ -49,7 +49,11 @@ internal fun isAudioRelatedAttribution(
     rendererName: String?
 ): Boolean {
     if (sampleMimeType != null) return MimeTypes.isAudio(sampleMimeType)
-    if (rendererName != null && rendererName.contains("Video", ignoreCase = true)) return false
+    if (rendererName != null &&
+        (rendererName.contains("Video", ignoreCase = true) ||
+            rendererName.contains("Text", ignoreCase = true) ||
+            rendererName.contains("Subtitle", ignoreCase = true))
+    ) return false
     return true
 }
 

@@ -51,6 +51,11 @@ internal class SubtitleOverlayController(
     val externalChoice: kotlinx.coroutines.flow.Flow<Pair<String, Uri?>> =
         _externalChoice.receiveAsFlow()
 
+    /** Closes the choice channel; buffered choices drain before collectors complete (H4). */
+    fun closeChoices() {
+        _externalChoice.close()
+    }
+
     var externalFor: String? = null
 
     private var lastSeenMediaId: String? = null

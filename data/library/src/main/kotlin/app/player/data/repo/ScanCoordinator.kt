@@ -200,6 +200,9 @@ class ScanCoordinator(
                             }.onFailure {
                                 scanErrors += "SAF: missing-tree update failed: ${it.message}"
                             }
+                            // The tree is gone: no rows to sync — skip the
+                            // redundant DB queries of an empty syncSafTree.
+                            continue
                         }
                         val rows = scanned.rows
 

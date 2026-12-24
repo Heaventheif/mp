@@ -359,14 +359,12 @@ internal class PlayerEngineHost(
 
         snapshot.restoreQueueInto(newPlayer)
 
-        // The session controller hands the video Surface to the player it knows about;
+        // The session controller hands the video output to the player it knows about;
         // setPlayer() does not replay it, so move it to the new player before releasing
         // the old one (otherwise decoding can succeed with nothing on screen).
-        val videoSurface = old.currentVideoSurface?.takeIf { it.isValid }
-        if (videoSurface != null) {
-            suspendCatching { old.clearVideoSurface() }
-            suspendCatching { newPlayer.setVideoSurface(videoSurface) }
-        }
+        // transferVideoTargetTo re-attaches the SAME variant the controller used,
+        // keeping Holder / SurfaceTextureListener callbacks intact.
+        old.transferVideoTargetTo(newPlayer)
 
         // Bind only after items and surface are in place so the session never sees an empty
         // player (that would emit a null MediaItem transition to clients).

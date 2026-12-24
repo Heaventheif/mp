@@ -1,0 +1,74 @@
+# fs_media — Issues
+
+Only unresolved items. Closed items are archived in HISTORY.md. Grouped by
+category, severity first. `IMPLEMENTED` = code edited and L2 suite passed where noted;
+L3/L4 device behavior is still pending.
+
+## ENV — environment
+
+None open in this session. The temporary `/tmp/toolchain` is not persistent;
+see VERIFICATION.md environment log.
+
+## TEST — test package
+
+None open: full 13-module run passed (V-27, 343 tests, 0 failed).
+
+## NATIVE — JNI / NDK
+
+| ID | Component | Path / symbol | Evidence | Sev | Status | Next action |
+|---|---|---|---|---|---|---|
+| NATIVE-1 | pitch DSP | `media/audio-dsp/.../PitchShiftNative.kt` `retryLoad()` | Clears in-process crash marker only; a real SIGSEGV still requires process restart | M | IMPLEMENTED | Device test: crash -> restart -> retry button path |
+
+## BUG — functional defects (fixes implemented, awaiting verification)
+
+| ID | Component | Path / symbol | Expected behavior | Sev | Status | Next action |
+|---|---|---|---|---|---|---|
+| BUG-1 | external VIEW cold start | `app/.../nav/AppNavHost.kt` `externalPlayPending` + `AppRoot.kt` | Pending clears when the launch job completes (rejected included), stays only on cancellation; stale intents are now nonce-guarded (V-29) | H | IMPLEMENTED | Device: two quick external intents |
+| BUG-2 | playAt black screen | `player-client/.../PlayerQueueController.kt` `onQueued(ok)` + `HistoryScreen.playFrom` | Navigation only after queue acceptance (History now also awaits playItems, V-29) | H | IMPLEMENTED | Device: History tap with rejected queue |
+| BUG-3 | subtitle choice loss | `player-client/.../ExternalSubtitleChoicePersister.kt` | Choice survives player rebuild; buffers drain | H | IMPLEMENTED | L2: ExternalChoicePersisterDrainTest |
+| BUG-4 | hold-seek rewind loop | `player-client/.../HoldSeekController.kt` | Rewind stops at 0 | M | IMPLEMENTED | L2: HoldOwnershipTest extension |
+| BUG-5 | subtitle markup stripped | `media/subtitle/.../ExternalSubtitle.kt` | `<i>/<b>/<u>` (any case) and `{\anN}` retained | M | IMPLEMENTED | L2: ExternalSubtitleTest + CasePreservationTest |
+| BUG-6 | an8 subtitle overlap | `feature/player-video/.../OutlineSubtitleView.kt` | Top-anchored cues don't sit on bottom dialogue; hit band excludes them | M | IMPLEMENTED | Visual device check + PlayerScreenDecisionsTest |
+| BUG-7 | M19 forced 1x speed | `media/player/.../PlaybackLogic.kt` | Audio playback honors saved speed | M | IMPLEMENTED | L2: StartOverResumeTest |
+| BUG-8 | thumb black frames | `data/library/.../ThumbLoader.kt` | ~1s frame samples, retries reset | L | IMPLEMENTED | L2: LibraryLogicTest |
+| BUG-9 | stale speed clobber | `media/audio-dsp/.../PitchShiftAudioProcessor.kt` chain | A posted ownership change can never revert newer speed; runs on the playback thread | H | IMPLEMENTED | L2: PitchAudioProcessorChainGenerationTest |
+| BUG-10 | cache deletes live transcode | `data/prefs/.../DiskCacheManager.kt` | Protected active-write files survive clear() (canonical path check added, V-29); callback resets thumb stats | H | IMPLEMENTED | L2 passed (V-27, V-29) |
+| BUG-11 | dead SAF trees | `feature/settings/.../SettingsScreen.kt` treePicker | Tree persisted only after a checked persistable grant; failure surfaces | M | IMPLEMENTED | Device: SAF add/remove lifecycle |
+| BUG-12 | background opacity lost | `feature/player-video/.../PlayerScreenDecisions.kt` | mergeGlobalSubtitleStyle carries backgroundOpacity | M | IMPLEMENTED | L2 passed (V-27, V-29) |
+| BUG-13 | track-skip subtitle wipe | `feature/player-video/.../VideoPlayerScreen.kt` | extSubUri callbacks guarded by currentKeyNow == key | M | IMPLEMENTED | Device: skip during slow subtitle parse |
+| BUG-14 | stale EQ double-tap | `feature/player-audio/.../AudioFxScreen.kt` | pointerInput closure reads current enabled/onReset; slider syncs to preset switches; 0 dB at real zeroFraction | M | IMPLEMENTED | Device: drag/double-tap/reset on asymmetric band range |
+| BUG-15 | merge clobber | `feature/player-audio/.../AudioFxDecisions.kt` | enabled/preamp merged three-way | M | IMPLEMENTED | L2 passed (V-27, V-29) |
+| BUG-21 | transcode fallback decoders | `media/player/.../TranscodeForegroundService.kt` | Transformer uses `DefaultDecoderFactory` (MediaCodec only); on devices without MediaCodec AC3/EAC3/DTS/TrueHD the fallback job fails with the same decoder error and wastes a foreground service slot | H | OPEN | Wire an FFmpeg audio decoder where available or fail fast with an honest message |
+| BUG-22 | retry banner stale | `media/player/.../AudioFx.kt` `equalizerInfo()` | After `retryLoad()` succeeds, `processor.fallback` stays "native" until reconfiguration, so the banner stays up | L | OPEN | Add a retrySucceededPendingReconfig state distinct from permanent failure |
+| BUG-23 | AUDIT-F3 subtitle box/position/border | `feature/player-video/.../OutlineSubtitleView.kt` | RTL box uses getLineLeft/getLineRight; positionFraction uses inked bounds; border strips color spans + round cap | M | IMPLEMENTED | Device: Arabic RTL, WebVTT positioned and colored cues |
+| BUG-24 | AUDIT-F3 audio DSP | `media/audio-dsp/.../PitchShiftAudioProcessor.kt` | Partial PCM frame carried across queueInput (cleared on flush/reset); sonicPitch claimed only after a successful post | H | IMPLEMENTED | L2 compile/suite passed (V-29); L4 audio channel/split-buffer device test |
+
+## RISK — refactor / design risks needing re-check
+
+| ID | Component | Path / symbol | Concern | Sev | Status | Next action |
+|---|---|---|---|---|---|---|
+| RISK-2 | license texts | `feature/about/src/main/res/raw/*.txt` | Texts fetched upstream this session; diff before release | M | UNCONFIRMED | Diff against upstream on release host |
+| RISK-3 | pitch chain handoff | `media/audio-dsp/.../PitchShiftAudioProcessor.kt` | Playback-looper capture + generation guard needs soak under load | M | IMPLEMENTED | Device: speed/pitch changes under load |
+| RISK-5 | EQ slider semantics | `feature/player-audio/.../AudioFxScreen.kt` | state-based Slider + BoxWithConstraints track; drag/enable behavior needs device pass | M | IMPLEMENTED | Device: BipolarBandSlider matrix |
+| RISK-6 | focusable player Box | `feature/player-video/.../VideoPlayerScreen.kt` | focusable() added on the gesture Box: verify taps still toggle controls on device/TV | M | IMPLEMENTED | Device: tap + keyboard on TV emulator |
+| RISK-7 | responsive chrome | VideoTopBar / MiniPlayerBar / SettingsScreen | BoxWithConstraints breakpoints and FlowRow need width/font-scale matrix | M | IMPLEMENTED | Device: 320/360dp portrait, Arabic, large font |
+| RISK-8 | identity index cache | `media/subtitle/.../ExternalSubtitle.kt` | Identity-keyed bounded cache now holds `WeakReference` keys and prunes cleared slots; direct GC-release behavior is not unit-tested | L | IMPLEMENTED | L2 suite passed; add a GC test if the cache changes again |
+| RISK-9 | NextLib Media3 ABI | `local-maven/.../nextlib-media3ext/0.8.4-fsmedia-s1` | POM declares media3-exoplayer 1.5.1 while the app runs 1.11.1; binary compatibility of referenced renderer/decoder classes is not verified | H | UNCONFIRMED | Rebuild NextLib against Media3 1.11.1 or run L3/L4 decode matrix (AC3/EAC3/DTS/TrueHD/HEVC-10bit/VP9) with R8 |
+| RISK-10 | release source-offer text | `about_source_offer_url` + chat folder `nextlib-gpl/` | GPL corresponding source for NextLib is prepared (NextLib v0.8.4 + FFmpeg 6.0 + libvpx 1.13.0 + reconstructed build script, see VERIFICATION.md V-32) but is not yet published at `about_source_offer_url`; the original `tools/ffmpeg-s1/build_ffmpeg_s1.sh` was absent from the tree | M | UNCONFIRMED | Publish `nextlib-gpl/nextlib-media3ext-0.8.4-fsmedia-s1-corresponding-source.tar.gz` on the release host and confirm the URL |
+
+## DEV — device-only verification
+
+| ID | Component | Concern | Sev | Status | Next action |
+|---|---|---|---|---|---|
+| DEV-1 | RTL layout | Arabic strings + mirrored chrome after edits | M | IMPLEMENTED | Device locale ar pass |
+| DEV-2 | insets | Sheets on API 26-35 range | M | IMPLEMENTED | Device keyboard show/hide matrix |
+| DEV-3 | LoudnessEnhancer | OEM availability | L | IMPLEMENTED | Device toggle on affected hardware |
+| DEV-4 | AUDIT-F3 playback/UI | Audio keep-speed on rebuild, text-renderer error attribution, History progress bars, A-B loop end resume, EQ bypass dim | M | IMPLEMENTED | L2 passed (V-29); device pass for A-B loop and EQ visuals |
+
+## DEBT — accepted / deferred
+
+| ID | Item | Reason |
+|---|---|---|
+| DEBT-1 | `VideoPrefs.delayUs` kept in schema | Migration compatibility; removal separately scoped |
+| DEBT-2 | `value_multiplier` duplicated string key (settings/core-ui) | Separate R classes per module; intentional |
+| DEBT-3 | SeekFallbackPlayer transfer-validity (isValid paths) | Not unit-testable without live surfaces; device-verification item |

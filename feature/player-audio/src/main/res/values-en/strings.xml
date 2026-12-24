@@ -10,7 +10,9 @@
     <string name="eq_not_supported">Not supported on this device</string>
     <string name="eq_preset">Preset</string>
     <string name="eq_reset">Restore defaults</string>
-    <string name="eq_title">Audio</string>
+    <string name="eq_title">Equalizer</string>
+    <string name="eq_master">Enable effects</string>
+    <string name="eq_preamp">Volume boost</string>
     <string name="eq_virtualizer">Virtualizer</string>
     <string name="hz_value">%1$d Hz</string>
     <string name="next">Next</string>
@@ -46,5 +48,7 @@
     <string name="voice_manual">Manual</string>
     <string name="voice_monster">Monster</string>
     <string name="voice_normal">Normal</string>
+        <string name="voice_retry_sent">Retry sent; it takes effect on the next track or after a sink reset</string>
+    <string name="voice_retry_native">Retry native voice engine</string>
     <string name="voice_preset">Voice character</string>
 </resources>

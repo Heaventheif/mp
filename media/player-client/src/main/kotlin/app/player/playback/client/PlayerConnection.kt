@@ -51,6 +51,12 @@ class PlayerConnection(
     // persistence coordinator here; PlayerConnection never writes video_prefs itself.
     private val durableResultSink: (suspend (key: String, uri: String?) -> Unit)? = null,
 
+    // H4: when provided (AppContainer.appScope), the externalChoice persistence
+    // consumer runs app-scoped and survives release(); the choice channel is
+    // closed on release so buffered items still drain. Null keeps the legacy
+    // connection-scoped collector for direct constructions (tests).
+    private val durableChoiceScope: kotlinx.coroutines.CoroutineScope? = null,
+
     private val log: AppLogger = app.player.core.log.NoopAppLogger,
 
     private val initialSubDelays: suspend (List<String>) -> Map<String, Long> = { emptyMap() }
@@ -122,6 +128,16 @@ class PlayerConnection(
 
     private val _durableChoiceEvents = Channel<Pair<String, String?>>(Channel.BUFFERED)
     val durableChoiceEvents: Flow<Pair<String, String?>> = _durableChoiceEvents.receiveAsFlow()
+
+    init {
+        if (durableChoiceScope != null) {
+            ExternalSubtitleChoicePersister(
+                appContext, durableSubs, ::resolveKey, durableResultSink, log, durableChoiceScope
+            ).consumeFrom(subtitles.externalChoice) { resolvedKey, result ->
+                _durableChoiceEvents.trySend(resolvedKey to result)
+            }
+        }
+    }
 
     internal val mirror = PlayerStateMirror(
         scope,
@@ -267,25 +283,29 @@ class PlayerConnection(
                 }
             }
 
-            settingsJobs += scope.launch {
-                subtitles.externalChoice.collect { (k, uri) ->
-                    val (resolvedKey, result) = withContext(NonCancellable) {
-                        if (uri == null) {
-                            val key = resolveKey(k)
-                            durableSubs.releaseFor(key)
-                            key to null
-                        } else {
-                            persistExternalSubtitleChoiceResolved(
-                                appContext, durableSubs, k, uri, log, keyResolver = ::resolveKey
-                            )
+            // H4: when no app scope was provided, keep the legacy
+            // connection-scoped persistence consumer (direct constructions/tests).
+            if (durableChoiceScope == null) {
+                settingsJobs += scope.launch {
+                    subtitles.externalChoice.collect { (k, uri) ->
+                        val (resolvedKey, result) = withContext(NonCancellable) {
+                            if (uri == null) {
+                                val key = resolveKey(k)
+                                durableSubs.releaseFor(key)
+                                key to null
+                            } else {
+                                persistExternalSubtitleChoiceResolved(
+                                    appContext, durableSubs, k, uri, log, keyResolver = ::resolveKey
+                                )
+                            }
                         }
-                    }
 
-                    _durableChoiceEvents.trySend(resolvedKey to result)
-                    // Screen-independent persistence of the choice (RISK-6 / D-23).
-                    durableResultSink?.let { sink ->
-                        suspendCatching { withContext(NonCancellable) { sink(resolvedKey, result) } }
-                            .onFailure { log.warn("PlaybackDiag", "durable subtitle choice persistence failed", it) }
+                        _durableChoiceEvents.trySend(resolvedKey to result)
+                        // Screen-independent persistence of the choice (RISK-6 / D-23).
+                        durableResultSink?.let { sink ->
+                            suspendCatching { withContext(NonCancellable) { sink(resolvedKey, result) } }
+                                .onFailure { log.warn("PlaybackDiag", "durable subtitle choice persistence failed", it) }
+                        }
                     }
                 }
             }
@@ -319,6 +339,11 @@ class PlayerConnection(
         }
     }
 
+    /** Clears the native pitch-engine crash marker and retries the load (H8-2). */
+    fun retryNativeVoiceEngine() {
+        sendSessionCommand(SessionContract.ACTION_RETRY_NATIVE_PITCH)
+    }
+
     fun setUiVisible(visible: Boolean) {
         mirror.setUiVisible(visible)
     }
@@ -331,6 +356,9 @@ class PlayerConnection(
             holdSeek.cancelAll()
             settingsJobs.forEach { it.cancel() }
             settingsJobs.clear()
+            // Close the choice channel so the app-scoped persistence consumer
+            // drains every buffered choice before its collector completes (H4).
+            subtitles.closeChoices()
         }
 
         controller?.let { c -> suspendCatching { bridge.onDisconnected(c) } }
@@ -414,8 +442,26 @@ class PlayerConnection(
 
     fun setPitch(pitch: Float) {
         val p = Pitch.clamp(pitch)
-        _pitch.value = p
+        setPitchLive(p)
+        // Live DSP update straight away (M4); the DataStore write stays debounced
+        // inside AudioFxRepository.postPitch.
         audioFx.postPitch(p)
+    }
+
+    /**
+     * Live DSP-only pitch update (no persistence write). Used by AudioFxViewModel,
+     * which owns the store write through persist(), so the two writers never race.
+     */
+    fun setPitchLive(pitch: Float) {
+        val p = Pitch.clamp(pitch)
+        _pitch.value = p
+        runWithController { c ->
+            scope.launch { suspendCatching { SessionCommands.setPitch(c, p) } }
+        }
+    }
+
+    fun play() {
+        runWithController { it.play() }
     }
 
     fun setSpeed(speed: Float) {

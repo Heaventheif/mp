@@ -31,6 +31,7 @@
 ## المتطلبات
 
 - للتشغيل: Android 8.0 (API 26) أو أحدث. نسخة CI مبنية لمعالجات `arm64-v8a`.
+- ملاحظة:‏ NextLib لا يوفر مكتبات `armeabi-v7a`، لذا لا تتوفر حتمية فك الترميز البرمجي عبر FFmpeg (AC3/EAC3/DTS/TrueHD/HEVC-10bit/VP9) على أجهزة ARM ذات 32 بت، ويعتمد التشغيل هناك على مرمّزات العتاد. نسخ CI الرسمية لمعالجات `arm64-v8a` فقط.
 
 ## البناء من المصدر
 
@@ -88,4 +89,4 @@ FS MEDIA برنامج حر مرخّص بموجب [GNU GPL-3.0](LICENSE).
 
 Copyright (C) 2026 Heaventheif
 
-يأتي البرنامج دون أي ضمان. تراخيص المكونات الأخرى في [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)، والتغييرات في [CHANGELOG.md](CHANGELOG.md).
+يأتي البرنامج دون أي ضمان. تراخيص المكونات الأخرى في [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)، وسجل التغييرات في [documents/CHANGES.md](documents/CHANGES.md) و[documents/HISTORY.md](documents/HISTORY.md).

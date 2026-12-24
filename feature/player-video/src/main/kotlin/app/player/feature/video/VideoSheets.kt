@@ -135,8 +135,10 @@ internal fun VideoSheetsHost(
     if (state.style) {
         SubtitleStyleSheet(
             style = subtitleStyle,
+            videoPlayer = true,
             onSave = { style ->
 
+                // Per-video bottom margin: routed when the new sheet slider changes it.
                 if (style.bottomMarginFraction != subtitleStyle.bottomMarginFraction) {
                     onSetSubBottom(style.bottomMarginFraction)
                 }

@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import app.player.feature.player_video.R
 import app.player.ui.common.AppIcons
 import app.player.ui.common.MediaProgressBar
@@ -227,15 +228,28 @@ internal fun hitSubtitle(
     boxTopInWindow: Float,
     density: androidx.compose.ui.unit.Density
 ): Boolean {
-    if (!hasCues || sv == null || sv.height <= 0) return false
+    if (sv == null || sv.height <= 0) return false
     val loc = IntArray(2)
     sv.getLocationInWindow(loc)
     val h = sv.height.toFloat()
     val svTopInLocal = loc[1] - boxTopInWindow
-    val textBottom = svTopInLocal + h * (1f - bottomFraction)
-    val textTop = textBottom - h * 0.12f
     val padLoose = with(density) { 40.dp.toPx() }
     val padTight = with(density) { 24.dp.toPx() }
+    if (hasCues) {
+        // M7: measure the actual rendered block bounds instead of a hardcoded
+        // 12% strip, so multi-line/large-font cues get a correctly sized target.
+        val measuredTop = sv.textTopPx
+        val measuredBottom = sv.textBottomPx
+        if (measuredBottom > measuredTop) {
+            val textTop = svTopInLocal + measuredTop
+            val textBottom = svTopInLocal + measuredBottom
+            return y in (textTop - padTight)..(textBottom + padLoose)
+        }
+    }
+    // Fallback: the resting subtitle band (also usable during silent gaps,
+    // M7: users could not drag the subtitle position while no cue is shown).
+    val textBottom = svTopInLocal + h * (1f - bottomFraction)
+    val textTop = textBottom - h * 0.12f
     return y in (textTop - padTight)..(textBottom + padLoose)
 }
 
@@ -244,7 +258,9 @@ internal fun BoxScope.GestureHints(
     holdMode: androidx.compose.runtime.State<Int>,
     gestureMode: androidx.compose.runtime.State<Int>,
     gestureValue: androidx.compose.runtime.State<Float>,
-    holdSpeed: androidx.compose.runtime.State<Float>
+    holdSpeed: androidx.compose.runtime.State<Float>,
+    positionMs: androidx.compose.runtime.State<Long>,
+    durationMs: androidx.compose.runtime.State<Long>
 ) {
     if (gestureMode.value == 2) {
         CenterGestureHint(AppIcons.Brightness, "${(gestureValue.value * 100).toInt()}%")
@@ -255,15 +271,32 @@ internal fun BoxScope.GestureHints(
             "${(gestureValue.value * 100).toInt()}%"
         )
     }
+    if (gestureMode.value == 6) {
+        // U2: swipe-to-seek delta with the projected target timestamp.
+        val deltaSec = gestureValue.value
+        val sign = if (deltaSec >= 0) "+" else "−"
+        val target = (positionMs.value + deltaSec * 1000f).toLong()
+            .coerceIn(0L, if (durationMs.value > 0) durationMs.value else Long.MAX_VALUE)
+        CenterGestureHint(
+            if (deltaSec >= 0) AppIcons.Next else AppIcons.Previous,
+            "$sign${abs(deltaSec).toInt()} s · ${formatDuration(target)}"
+        )
+    }
     if (holdMode.value != 0) {
         val x = holdSpeed.value
-        CenterGestureHint(
-            if (holdMode.value > 0) AppIcons.Next else AppIcons.Previous,
-            stringResource(
-                R.string.value_multiplier_suffix,
-                formatMultiplierValue(x)
+        if (holdMode.value < 0) {
+            // M2: rewind holds show the live position instead of a speed that is
+            // never applied while paused.
+            CenterGestureHint(AppIcons.Previous, formatDuration(positionMs.value))
+        } else {
+            CenterGestureHint(
+                AppIcons.Next,
+                stringResource(
+                    R.string.value_multiplier_suffix,
+                    formatMultiplierValue(x)
+                )
             )
-        )
+        }
     }
 }
 

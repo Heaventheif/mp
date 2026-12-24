@@ -194,7 +194,9 @@ interface MediaDao {
 
     @Query(
         "SELECT `key`, uri, sizeBytes FROM media " +
-                "WHERE source = 1 AND available = 1 AND durationMs = 0 AND sizeBytes > 0 " +
+                // M10: probe ANY unknown-duration row (SAF and unindexed MediaStore
+                // alike); API 26-28 MediaStore rows otherwise stay duration=0 forever.
+                "WHERE available = 1 AND durationMs = 0 AND sizeBytes > 0 " +
                 "ORDER BY dateModifiedSec DESC LIMIT :limit"
     )
 

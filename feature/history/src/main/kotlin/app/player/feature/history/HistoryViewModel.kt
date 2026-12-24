@@ -22,6 +22,8 @@ class HistoryViewModel(
     val entries: StateFlow<List<UiHistoryEntry>> = history.historyFlowUi()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    fun positions(keys: List<String>) = history.positionsFlow(keys)
+
     fun clearAll(onCleared: () -> Unit = {}) {
         appScope.launch {
             history.clearAll()

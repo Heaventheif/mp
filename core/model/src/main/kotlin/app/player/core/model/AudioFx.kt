@@ -30,22 +30,27 @@ data class AudioFxState(
     val virt: Int = 0,
     val pitch: Float = 1f,
     val voicePreset: String = VoicePresets.NORMAL,
-    val voiceIntensity: Int = 100
+    val voiceIntensity: Int = 100,
+    // Master bypass switch for A/B comparison; false disables every effect.
+    val enabled: Boolean = true,
+    // LoudnessEnhancer gain in millibels (0..6000, i.e. up to about +6 dB).
+    val preamp: Int = 0
 ) {
 
     val isActive: Boolean
         get() = isActiveFor(isVideo = false)
 
     val effectivePitch: Float
-        get() = VoicePresets.effectivePitch(voicePreset, pitch, voiceIntensity)
+        get() = if (enabled) VoicePresets.effectivePitch(voicePreset, pitch, voiceIntensity) else 1f
 
     fun voiceParams(): VoiceParams? =
-        VoicePresets.paramsFor(voicePreset, voiceIntensity)
+        if (!enabled) null else VoicePresets.paramsFor(voicePreset, voiceIntensity)
 
-    fun isActiveFor(isVideo: Boolean): Boolean =
-        bass > 0 || virt > 0 ||
+    fun isActiveFor(isVideo: Boolean): Boolean = enabled && (
+        bass > 0 || virt > 0 || preamp > 0 ||
                 (!isVideo && kotlin.math.abs(effectivePitch - 1f) > 0.001f) ||
                 (!isVideo && voiceParams() != null) ||
                 (preset != "flat" && preset != "custom") ||
                 (preset == "custom" && customBands.any { it != 0 })
+    )
 }

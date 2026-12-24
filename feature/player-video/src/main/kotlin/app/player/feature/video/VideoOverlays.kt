@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.player.playback.client.MediaTrackTypes
+import app.player.playback.client.friendlyFormatName
 import app.player.ui.theme.*
 import app.player.feature.player_video.R
 import app.player.core.model.SubtitleStyle
@@ -125,9 +126,13 @@ fun VideoInfoDialog(conn: PlayerConnection, onDismiss: () -> Unit) {
             if (track.selected) {
                 when (group.type) {
                     MediaTrackTypes.VIDEO ->
-                        videoCodec = videoCodec ?: track.codecs ?: track.sampleMimeType
+                        videoCodec = videoCodec ?: friendlyFormatName(
+                            track.sampleMimeType ?: "", track.codecs
+                        )
                     MediaTrackTypes.AUDIO ->
-                        audioCodec = audioCodec ?: track.codecs ?: track.sampleMimeType
+                        audioCodec = audioCodec ?: friendlyFormatName(
+                            track.sampleMimeType ?: "", track.codecs
+                        )
                 }
             }
         }
@@ -246,6 +251,7 @@ internal fun SubtitleOverlayLayer(
             sv.outlineWidthPx =
                 subtitleStyle.outlineFraction * boxSize.height
             sv.bottomPaddingFraction = subBottomNow
+            sv.backgroundOpacity = subtitleStyle.backgroundOpacity
 
             sv.ignoreEmbeddedStyling = subtitleStyle.ignoreEmbedded
         },

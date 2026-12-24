@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.Flow
 
 interface ThumbGate {
     suspend fun load(item: UiMedia, px: Int): Bitmap?
+
+    /** M9: clears transient decode-failure state; no-op for gates without caching. */
+    fun resetFailures() {}
 }
 
 interface ExternalPlayQueueGate {

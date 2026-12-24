@@ -108,9 +108,15 @@ class LibraryRepo(
         asc: Boolean,
         query: String?,
         folder: String?,
-        volume: String?
-    ): List<UiMedia> =
-        queries.libraryNow(type.code, sort, asc, query, folder, volume).map { it.toUiMedia() }
+        volume: String?,
+        collapseCopies: Boolean
+    ): List<UiMedia> {
+        val entities = queries.libraryNow(type.code, sort, asc, query, folder, volume)
+        // H6: queues built from libraryNow must match the collapsed UI feed.
+        val collapsed = if (collapseCopies) collapseCopies(entities, showCopies = false).map { it.first }
+        else entities
+        return collapsed.map { it.toUiMedia() }
+    }
 
     override suspend fun byKey(key: String): UiMedia? = queries.byKey(key)?.toUiMedia()
 
@@ -175,6 +181,9 @@ class LibraryRepo(
 class SameRenameName : Exception()
 
 class InvalidRenameName : Exception()
+
+/** M14: renaming cannot switch the container extension without remuxing. */
+class ExtensionChangeRename : Exception()
 
 class RenameFailedException : Exception()
 

@@ -114,7 +114,15 @@ fun KeyboardAwareSheet(
         val window = (androidx.compose.ui.platform.LocalView.current.parent
                 as? androidx.compose.ui.window.DialogWindowProvider)?.window
         androidx.compose.runtime.SideEffect {
-            window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            // Edge-to-edge insets: on API 30+ rely on WindowInsets.ime + imePadding()
+            // only (ADJUST_RESIZE would resize the window on top of the inset and
+            // double-shift the sheet). On API < 30 IME insets are not dispatched,
+            // so the window resize is the only mechanism that lifts the sheet.
+            val softInputMode = if (android.os.Build.VERSION.SDK_INT >= 30)
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            else
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            window?.setSoftInputMode(softInputMode)
             window?.setLayout(
                 android.view.WindowManager.LayoutParams.MATCH_PARENT,
                 android.view.WindowManager.LayoutParams.MATCH_PARENT

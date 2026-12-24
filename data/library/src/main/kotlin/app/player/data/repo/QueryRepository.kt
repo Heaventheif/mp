@@ -85,7 +85,28 @@ class QueryRepository(
                     list = libraryNow(type, SortField.NAME, true, null, folder, volume = null)
                     idx = list.indexOfFirst { it.displayName.equals(displayName, ignoreCase = true) }
                 }
-                if (idx < 0) null else FolderQueueResult(list, idx, folder, volume)
+                if (idx < 0) return@suspendCatching null
+                // H6: collapse duplicate copies so the queue matches the collapsed
+                // UI list, keeping the tapped entity itself when it is a
+                // non-primary copy of its group.
+                val keep = list[idx]
+                val hash = keep.contentHash?.takeIf { it.isNotEmpty() }
+                list = collapseCopies(list, showCopies = false).map { it.first }
+                idx = list.indexOfFirst { it.key == keep.key }
+                if (idx < 0 && hash != null) {
+                    val repIdx = list.indexOfFirst { it.contentHash == hash }
+                    if (repIdx >= 0) {
+                        list = list.toMutableList().also { it[repIdx] = keep }
+                        idx = repIdx
+                    } else {
+                        list = listOf(keep)
+                        idx = 0
+                    }
+                } else if (idx < 0) {
+                    list = listOf(keep)
+                    idx = 0
+                }
+                FolderQueueResult(list, idx, folder, volume)
             }.getOrNull()
         }
 

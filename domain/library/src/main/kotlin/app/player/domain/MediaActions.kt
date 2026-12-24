@@ -25,6 +25,7 @@ interface MediaActions {
         data class Done(val renamed: UiMedia) : RenameOutcome
         data object SameName : RenameOutcome
         data object InvalidName : RenameOutcome
+        data object ExtensionChanged : RenameOutcome
         data class NeedsConsent(val consent: ConsentRequest) : RenameOutcome
         data object Failed : RenameOutcome
     }

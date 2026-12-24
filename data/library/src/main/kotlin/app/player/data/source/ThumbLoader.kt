@@ -22,6 +22,7 @@ import app.player.core.database.MediaEntity
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.min
 
@@ -94,6 +95,16 @@ class ThumbLoader(
     override suspend fun load(item: UiMedia, px: Int): Bitmap? =
         load(item.key, item.uri, item.source.code, item.type.code, px, item.dateModifiedSec, item.sizeBytes)
 
+    /** M9: pull-to-refresh clears transient failures instead of keeping blanks. */
+    override fun resetFailures() {
+        failed.clear()
+    }
+
+    /** Drops the disk cache's size accounting after the cache dir was wiped. */
+    fun invalidateDiskStats() {
+        diskCache.invalidateStats()
+    }
+
     private suspend fun load(
         key: String, uri: String, source: Int, type: Int, px: Int,
         dateModifiedSec: Long, sizeBytes: Long
@@ -119,6 +130,9 @@ class ThumbLoader(
                 }
             }
             val bitmap = withContext(io) {
+                // M9: a cancelled scroll request must not start an expensive
+                // MediaMetadataRetriever decode.
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 suspendCatching { decodeFn(uri, source, type, px) }.getOrNull()
             } ?: run {
                 failed.add(cacheKey)
@@ -174,13 +188,21 @@ class ThumbLoader(
         return try {
             retriever.setDataSource(context, uri)
             if (type == 1) {
-
+                // M9: -1 often lands on a black intro frame; seek to 1 s (or 10%
+                // of a very short clip) instead.
+                val durationMs = suspendCatching {
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                }.getOrNull()
+                val atUs = when {
+                    durationMs == null || durationMs <= 0 -> -1L
+                    else -> min(1_000_000L, durationMs * 100L)
+                }
                 if (sdkInt >= 27) {
                     retriever.getScaledFrameAtTime(
-                        -1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px
+                        atUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px
                     )
                 } else {
-                    retriever.getFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    retriever.getFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                 }
             } else {
 

@@ -186,6 +186,8 @@ fun AppPermissionsIntroDialog(state: AppPermissionsState) {
             onDismiss = { state.dismissIntro() },
             title = stringResource(R.string.perm_title),
             confirmLabel = stringResource(R.string.perm_grant),
+            // M15: an explicit Later button instead of a dismiss-only dim tap.
+            dismissLabel = stringResource(R.string.perm_later),
             onConfirm = { state.requestPermissions() }
         ) {
             Text(stringResource(R.string.perm_text))

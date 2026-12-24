@@ -18,6 +18,9 @@ import app.player.playback.client.SessionContract.EXTRA_HOLD_WAS_PLAYING
 import app.player.playback.client.SessionContract.ACTION_STOP_PLAYBACK
 import app.player.playback.client.SessionContract.EXTRA_EXPECTED_KEY
 import app.player.playback.client.SessionContract.ACTION_REMAP_KEY
+import app.player.playback.client.SessionContract.ACTION_SET_PITCH
+import app.player.playback.client.SessionContract.EXTRA_PITCH
+import app.player.playback.client.SessionContract.ACTION_RETRY_NATIVE_PITCH
 import app.player.playback.client.SessionContract.EXTRA_OLD_KEY
 import app.player.playback.client.SessionContract.EXTRA_NEW_KEY
 import app.player.playback.client.SessionContract.ACTION_REPLACE_CURRENT
@@ -122,14 +125,12 @@ class PlaybackService : MediaSessionService() {
             rebindSessionPlayer = { p -> session?.setPlayer(p) }
         )
 
-        // NATIVE-1 (owner-approved): overlap the pitch-shift native load (marker
-        // file I/O + System.loadLibrary + first-use probe) with the rest of
-        // service startup instead of running it inside player construction on
-        // the main thread. ensureLoaded() blocks until any concurrent load has
-        // completed, so the player still never observes a premature "not
-        // available" state. This moves work off the critical path; it does NOT
-        // fix the underlying libc++_shared.so constructor crash (a real device
-        // tombstone is still required).
+        // NATIVE-1: start the pitch-shift native load on IO so marker file I/O
+        // overlaps service setup. PlayerFactory.create() still calls
+        // ensureLoaded() on Main and waits on the same lock, so the one-time
+        // load is not fully off the main thread; PlayerFactory must keep that
+        // wait so the processor never sees a premature "not available" state.
+        // The libc++_shared.so constructor crash still needs a device tombstone.
         serviceScope.launch(Dispatchers.IO) {
             app.player.media.dsp.PitchShiftNative.ensureLoaded(
                 this@PlaybackService, deps.appLogger
@@ -220,6 +221,8 @@ class PlaybackService : MediaSessionService() {
                     .add(SessionCommand(ACTION_SET_DELAY, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_EQ_INFO, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_SET_SPEED, Bundle.EMPTY))
+                    .add(SessionCommand(ACTION_SET_PITCH, Bundle.EMPTY))
+                    .add(SessionCommand(ACTION_RETRY_NATIVE_PITCH, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_BEGIN_HOLD, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_END_HOLD, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_STOP_PLAYBACK, Bundle.EMPTY))
@@ -316,6 +319,11 @@ class PlaybackService : MediaSessionService() {
             customCommand: SessionCommand,
             extras: Bundle
         ): ListenableFuture<SessionResult> {
+            // Defense in depth: trusted system controllers may connect for transport
+            // controls, but custom app commands are reserved to our own app.
+            if (!isOwnApp(controller)) {
+                return immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+            }
             return when (customCommand.customAction) {
                 ACTION_SET_DELAY -> {
 
@@ -332,6 +340,26 @@ class PlaybackService : MediaSessionService() {
 
                     val requested = extras.getFloat(EXTRA_SPEED)
                     paramsAuthority.onSpeedRequest(requested)
+                    immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+
+                ACTION_SET_PITCH -> {
+
+                    // Live DSP update during pitch drags; debounced persistence
+                    // follows through the DataStore flow.
+                    val requested = extras.getFloat(EXTRA_PITCH)
+                    paramsAuthority.onAudioFxPitch(requested)
+                    immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+
+                ACTION_RETRY_NATIVE_PITCH -> {
+                    // Blocking file delete + System.loadLibrary + probe: keep off
+                    // the CPU pool and off the main thread.
+                    deps.appScope.launch(Dispatchers.IO) {
+                        app.player.media.dsp.PitchShiftNative.retryLoad(
+                            applicationContext, deps.appLogger
+                        )
+                    }
                     immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
 

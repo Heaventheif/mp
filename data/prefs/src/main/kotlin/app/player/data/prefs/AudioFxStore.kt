@@ -51,6 +51,8 @@ internal constructor(
         val pitch = floatPreferencesKey("pitch")
         val voicePreset = stringPreferencesKey("voice_preset")
         val voiceIntensity = intPreferencesKey("voice_intensity")
+        val enabled = androidx.datastore.preferences.core.booleanPreferencesKey("enabled")
+        val preamp = intPreferencesKey("preamp")
     }
 
     private val pendingLock = Any()
@@ -74,7 +76,9 @@ internal constructor(
                 VoicePresets.isKnown(p[K.voicePreset]) -> p[K.voicePreset]!!
                 else -> VoicePresets.NORMAL
             },
-            voiceIntensity = (p[K.voiceIntensity] ?: 100).coerceIn(0, 100)
+            voiceIntensity = (p[K.voiceIntensity] ?: 100).coerceIn(0, 100),
+            enabled = p[K.enabled] ?: true,
+            preamp = (p[K.preamp] ?: 0).coerceIn(0, PREAMP_MAX_MB)
         )
     }
 
@@ -100,6 +104,8 @@ internal constructor(
                     VoicePresets.NORMAL
                 }
                 it[K.voiceIntensity] = state.voiceIntensity.coerceIn(0, 100)
+                it[K.enabled] = state.enabled
+                it[K.preamp] = state.preamp.coerceIn(0, PREAMP_MAX_MB)
             }
         }
     }
@@ -133,5 +139,8 @@ internal constructor(
     companion object {
 
         const val MANUAL_PITCH_DEBOUNCE_MS = 180L
+
+        /** LoudnessEnhancer gain ceiling, ~+6 dB (about 2x). */
+        const val PREAMP_MAX_MB = 6000
     }
 }

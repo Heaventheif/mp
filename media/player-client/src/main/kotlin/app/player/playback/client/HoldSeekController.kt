@@ -60,7 +60,7 @@ internal class HoldSeekController(
             activeHold.set(ActiveHold(c, forward, wasPlaying))
 
             try {
-                suspendCatching { SessionCommands.beginHold(c, speed) }
+                suspendCatching { SessionCommands.beginHold(c, if (forward) speed else 1f) }
                 if (forward) {
                     suspendCatching {
                         if (!c.playWhenReady) c.play()
@@ -90,10 +90,11 @@ internal class HoldSeekController(
                         val now = System.nanoTime()
                         val dtMs = (now - last) / 1_000_000
                         last = now
-                        suspendCatching {
-                            targetPos = (targetPos - (dtMs * speed).toLong()).coerceAtLeast(0L)
-                            c.seekTo(targetPos)
-                        }
+                        // M2: stop looping once position 0 is reached instead of
+                        // spamming seekTo(0L) every 120 ms forever.
+                        targetPos = (targetPos - (dtMs * speed).toLong()).coerceAtLeast(0L)
+                        suspendCatching { c.seekTo(targetPos) }
+                        if (targetPos <= 0L) break
                     }
                 }
             } finally {

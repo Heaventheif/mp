@@ -65,7 +65,7 @@ internal fun KeepScreenOnEffect(view: View, isPlaying: Boolean) {
 internal fun ScreenOffPauseEffect(
     context: Context,
     conn: PlayerConnection,
-    videoBackgroundAudio: Boolean
+    videoBackgroundAudio: Boolean?
 ) {
 
     val backgroundAudioNow by rememberUpdatedState(videoBackgroundAudio)

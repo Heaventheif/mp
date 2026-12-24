@@ -11,6 +11,7 @@ import app.player.data.online.SubtitleApi
 import app.player.data.online.SubtitleSaver
 import app.player.data.online.VideoMetadataCollector
 import app.player.data.prefs.AudioFxStore
+import app.player.data.prefs.DiskCacheManager
 import app.player.data.prefs.LibraryPrefsStore
 import app.player.data.prefs.OnlineSubServerStore
 import app.player.data.prefs.PlaybackPrefsStore
@@ -49,6 +50,16 @@ internal class DataGraph(
     internal val libraryPrefs by lazy { LibraryPrefsStore(appContext) }
     internal val playbackPrefs by lazy { PlaybackPrefsStore(appContext) }
     internal val subtitlePrefs by lazy { SubtitlePrefsStore(appContext) }
+    // U4: cache usage/clear for the Settings screen. The lambdas keep this
+    // module-boundary clean: DiskCacheManager (in :data:prefs) must not depend
+    // on :media:player for transcode protection or the thumb cache hook.
+    internal val cacheManager by lazy {
+        DiskCacheManager(
+            appContext,
+            isFileProtected = { f -> transcodeRepository.isActiveWrite(f) },
+            onThumbCacheCleared = { thumbLoader.invalidateDiskStats() }
+        )
+    }
     internal val subServerStore by lazy { OnlineSubServerStore(appContext, appLogger) }
     internal val audioFxStore by lazy { AudioFxStore(appContext, ioWriteScope) }
 
@@ -132,7 +143,11 @@ internal class DataGraph(
     internal val mediaActions by lazy { AndroidMediaActions(appContext, libraryRepo) }
 
     internal val thumbLoader by lazy { ThumbLoader(appContext) }
-    internal val subtitleFinder by lazy { SubtitleFinder(appContext) }
+    internal val subtitleFinder by lazy {
+        SubtitleFinder(appContext) {
+            subtitlePrefs.preferredSubLanguage.first()
+        }
+    }
     internal val subtitleApi by lazy { SubtitleApi(subServerStore) }
 
     internal val autoSubtitleFinder: AutoSubtitleFinder by lazy {

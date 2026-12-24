@@ -30,6 +30,11 @@ class OnlineSubServerStore(
 
     private val tokenCrypto = TokenCrypto(log)
 
+    // M16: the legacy-token migration is idempotent; run it once per process
+    // instead of on every subServerNow() read.
+    @Volatile
+    private var legacyTokenMigrated = false
+
     override val subServerUrl: Flow<String> =
         ds.data.map { it[K.subServerUrl] ?: "" }.distinctUntilChanged()
 
@@ -43,24 +48,35 @@ class OnlineSubServerStore(
             .flowOn(kotlinx.coroutines.Dispatchers.IO)
 
     override suspend fun subServerNow(): Pair<String, String> {
-        migrateLegacyToken()
+        if (!legacyTokenMigrated && migrateLegacyToken()) {
+            legacyTokenMigrated = true
+        }
         val p = ds.data.first()
         return (p[K.subServerUrl] ?: "") to tokenCrypto.decrypt(p[K.subServerToken] ?: "")
     }
 
-    suspend fun migrateLegacyToken() {
+    /** Returns true when the token is encrypted (or nothing needed migration). */
+    suspend fun migrateLegacyToken(): Boolean {
         if (!tokenNeedsEncryption(
                 suspendCatching { ds.data.first()[K.subServerToken] }.getOrNull(),
                 tokenCrypto::isEncrypted
             )
-        ) return
-        ds.edit {
+        ) return true
+        var ok = true
+        suspendCatching {
+            ds.edit {
 
-            val current = it[K.subServerToken] ?: return@edit
-            if (current.isBlank() || tokenCrypto.isEncrypted(current)) return@edit
-            val enc = tokenCrypto.encryptOrNull(current) ?: return@edit
-            it[K.subServerToken] = enc
-        }
+                val current = it[K.subServerToken] ?: return@edit
+                if (current.isBlank() || tokenCrypto.isEncrypted(current)) return@edit
+                val enc = tokenCrypto.encryptOrNull(current)
+                if (enc == null) {
+                    ok = false
+                    return@edit
+                }
+                it[K.subServerToken] = enc
+            }
+        }.onFailure { ok = false }
+        return ok
     }
 
     override suspend fun setSubServer(url: String, token: String?): SubServerSave {

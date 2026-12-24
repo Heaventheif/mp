@@ -49,7 +49,10 @@ class LibraryViewModel(
     private val settings: StorageSettingsRepository,
     private val appScope: CoroutineScope,
 
-    private val conn: PlayerConnection
+    private val conn: PlayerConnection,
+
+    // M9: pull-to-refresh clears the thumb decode-failure cache.
+    private val thumbs: app.player.core.android.gates.ThumbGate? = null
 ) : ViewModel() {
 
     val scanning: StateFlow<Boolean> get() = libraryRepo.scanning
@@ -85,7 +88,7 @@ class LibraryViewModel(
     suspend fun folderItems(
         type: MediaType, sort: SortField, asc: Boolean, folder: String?, volume: String?
     ): List<UiMedia> =
-        libraryRepo.libraryNow(type, sort, asc, null, folder, volume = volume)
+        libraryRepo.libraryNow(type, sort, asc, null, folder, volume = volume, collapseCopies = true)
 
     suspend fun selectedMedia(
         type: MediaType, sort: SortField, asc: Boolean,
@@ -101,7 +104,7 @@ class LibraryViewModel(
         return (files + fromFolders).distinctBy { it.key }
     }
 
-    fun playAt(request: LibraryPlayRequest) {
+    fun playAt(request: LibraryPlayRequest, onQueued: (Boolean) -> Unit = {}) {
         val displayItems = request.displayItems
         if (request.index < 0 || request.index >= displayItems.size) return
         val type = request.type
@@ -109,37 +112,25 @@ class LibraryViewModel(
         val asc = request.asc
 
         conn.launchDurable {
-            val chosen = displayItems[request.index]
-
-            val audioFolder =
-                (if (type == MediaType.AUDIO) chosen.folderPath else null)?.takeIf { it.isNotEmpty() }
-            val entities: List<UiMedia>
-            val startIndex: Int
-            if (audioFolder != null) {
-
-                val folderItems = folderItems(
-                    MediaType.AUDIO, sort, asc, audioFolder, chosen.volume
-                )
-                val idx = folderItems.indexOfFirst { it.key == chosen.key }
-                if (idx >= 0) { entities = folderItems; startIndex = idx }
-                else { entities = displayItems; startIndex = request.index }
-            } else {
-                entities = displayItems
-                startIndex = request.index
-            }
+            // H6: queue exactly the displayed (already collapsed) list for audio and
+            // video alike. The old code silently swapped the audio queue for the
+            // file's folder, diverging from both the UI list and video behavior.
+            val entities = displayItems
+            val startIndex = request.index
 
             val context = PlaybackQueueContext.Library(
                 type = type,
                 sort = sort,
                 asc = asc,
-                folder = audioFolder
-                    ?: if (request.searching) null else request.browsePath,
-                volume = if (audioFolder != null) chosen.volume
-                else if (!request.searching) request.browseVolume else null,
-                query = if (request.searching && audioFolder == null) request.debouncedQuery else null
+                folder = if (request.searching) null else request.browsePath,
+                volume = if (!request.searching) request.browseVolume else null,
+                query = if (request.searching) request.debouncedQuery else null
             )
 
-            conn.playItems(entities, startIndex, context.encode(), request.startOver)
+            val ok = conn.playItems(entities, startIndex, context.encode(), request.startOver)
+            // H6: report the accepted/rejected queue so the caller navigates only
+            // after the player accepted it (no stuck black spinner screen).
+            onQueued(ok)
         }
     }
 
@@ -149,6 +140,8 @@ class LibraryViewModel(
 
     fun refresh() {
         if (scanning.value || !_refreshing.compareAndSet(false, true)) return
+        // M9: transient thumbnail decode failures must not survive a refresh.
+        thumbs?.resetFailures()
         appScope.launch {
             try {
                 libraryRepo.refresh()
@@ -165,10 +158,11 @@ class LibraryViewModel(
             playbackStateRepo: PlaybackHistoryRepository,
             settings: StorageSettingsRepository,
             appScope: CoroutineScope,
-            conn: PlayerConnection
+            conn: PlayerConnection,
+            thumbs: app.player.core.android.gates.ThumbGate? = null
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                LibraryViewModel(libraryRepo, playbackStateRepo, settings, appScope, conn)
+                LibraryViewModel(libraryRepo, playbackStateRepo, settings, appScope, conn, thumbs)
             }
         }
     }

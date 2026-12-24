@@ -2,6 +2,7 @@ package app.player.feature.video
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +26,9 @@ fun SubtitleDelaySheet(
     onSet: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
-    FloatingVideoCard(onDismiss = onDismiss, narrow = true) {
+    // Wider card: four fine/coarse step buttons do not fit the 240.dp narrow
+    // variant; compact contentPadding keeps the row comfortable inside it.
+    FloatingVideoCard(onDismiss = onDismiss, narrow = false) {
         Column {
             Text(
 
@@ -40,18 +43,58 @@ fun SubtitleDelaySheet(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
             )
 
+            // M13: fine 0.1 s steps for lip-sync tuning, coarse 0.5 s steps for
+            // larger offsets, clamped to +/-30 s for badly offset files.
             Row(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = { onSet(currentUs - 500_000) }) {
+                TextButton(
+                    onClick = { onSet(currentUs - 500_000) },
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
                     Text(stringResource(R.string.subtitle_delay_minus), maxLines = 1)
                 }
-                TextButton(onClick = { onSet(0L) }) {
+                TextButton(
+                    onClick = { onSet(0L) },
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
                     Text(stringResource(R.string.subtitle_delay_reset), maxLines = 1)
                 }
-                TextButton(onClick = { onSet(currentUs + 500_000) }) {
+                TextButton(
+                    onClick = { onSet(currentUs + 500_000) },
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
                     Text(stringResource(R.string.subtitle_delay_plus), maxLines = 1)
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = { onSet(currentUs - 100_000) },
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
+                    Text(stringResource(R.string.subtitle_delay_minus_fine), maxLines = 1)
+                }
+                TextButton(
+                    onClick = { onSet(currentUs - 5_000_000) },
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
+                    Text("-5 s", maxLines = 1)
+                }
+                TextButton(
+                    onClick = { onSet(currentUs + 5_000_000) },
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
+                    Text("+5 s", maxLines = 1)
+                }
+                TextButton(
+                    onClick = { onSet(currentUs + 100_000) },
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
+                    Text(stringResource(R.string.subtitle_delay_plus_fine), maxLines = 1)
                 }
             }
         }

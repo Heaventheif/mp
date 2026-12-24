@@ -293,8 +293,10 @@ internal suspend fun resetResumeForStartOver(
         .onFailure { log.warn("PlaybackDiag", "startOver resume reset failed", it) }
 }
 
+// M19: audio honors the saved/default speed too — variable-speed listening
+// for podcasts, lectures and audiobooks.
 internal fun playbackSpeed(isVideo: Boolean, savedSpeed: Float?, defaultSpeed: Float): Float =
-    if (!isVideo) 1f else savedSpeed?.takeIf { it > 0f } ?: defaultSpeed
+    savedSpeed?.takeIf { it > 0f } ?: defaultSpeed
 
 internal enum class RenameQueuePlan {
 

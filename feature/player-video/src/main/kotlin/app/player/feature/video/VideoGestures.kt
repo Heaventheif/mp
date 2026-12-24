@@ -135,6 +135,14 @@ internal fun currentSystemBrightnessFraction(
 
 internal const val LEGACY_BRIGHTNESS_MAX = 255
 
+/** Clamps a seek gesture delta (seconds) to the remaining media bounds. */
+internal fun clampSeekDeltaSeconds(deltaSec: Float, positionMs: Long, durationMs: Long): Float {
+    if (durationMs <= 0L) return deltaSec
+    val minDelta = -positionMs.coerceAtLeast(0L) / 1000f
+    val maxDelta = (durationMs - positionMs).coerceAtLeast(0L) / 1000f
+    return deltaSec.coerceIn(minDelta, maxDelta)
+}
+
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal fun Modifier.videoPanGestures(
     locked: Boolean,
@@ -142,6 +150,7 @@ internal fun Modifier.videoPanGestures(
     // drag is cancelled when the item changes; a mid-drag switch would otherwise
     // persist gesture values onto the NEW item's per-video preferences.
     mediaKey: String?,
+    conn: PlayerConnection,
     bridge: VideoSystemBridge,
     subtitleViewRef: MutableState<OutlineSubtitleView?>,
     bottomState: State<Float>,
@@ -182,6 +191,8 @@ internal fun Modifier.videoPanGestures(
             val subDragSlopPx = with(screenDensity) { 12.dp.toPx() }
             val modeSlopPx = with(screenDensity) { 48.dp.toPx() }
             val fullDragPx = with(screenDensity) { 500.dp.toPx() }
+            // M1/U2: full horizontal swipe maps to +/- 90 seconds of seek delta.
+            val seekFullDragPx = fullDragPx
             var totalDx = 0f
             var totalDy = 0f
             var mode = 0
@@ -199,13 +210,20 @@ internal fun Modifier.videoPanGestures(
                     if (hitSub && abs(totalDy) > subDragSlopPx && abs(totalDy) > abs(totalDx)) {
 
                         mode = if (holdGate.panStarts()) 4 else 5
-                    } else if (abs(totalDy) > modeSlopPx) {
-
+                    } else if (abs(totalDy) > modeSlopPx && abs(totalDy) > abs(totalDx)) {
+                        // M1: axis lock — only a clearly vertical drag engages
+                        // brightness/volume; sloppy diagonal swipes no longer do.
                         mode = if (holdGate.panStarts()) {
                             if (startX < size.width / 2) 2 else 3
                         } else {
                             5
                         }
+                    } else if (abs(totalDx) > modeSlopPx && abs(totalDx) > abs(totalDy)) {
+                        // U2: horizontal swipe-to-seek; the seek commits on release.
+                        // Gated on the hold pan gate like every other mode, so a
+                        // sideways drift during an active hold-to-seek cannot stack
+                        // BOTH modes and teleport the position on release.
+                        mode = if (holdGate.panStarts()) 6 else 5
                     }
                 }
                 when (mode) {
@@ -251,9 +269,28 @@ internal fun Modifier.videoPanGestures(
                         change.consume()
                     }
 
+                    6 -> {
+                        gestureMode.intValue = 6
+                        val deltaSec = clampSeekDeltaSeconds(
+                            totalDx / seekFullDragPx * 90f,
+                            conn.positionMs.value, conn.durationMs.value
+                        )
+                        gestureValue.floatValue = deltaSec
+                        change.consume()
+                    }
+
                     5 -> { }
                 }
                 if (event.changes.all { !it.pressed }) {
+                    if (mode == 6) {
+                        // Commit the swipe-to-seek once, on release (clamped to the media bounds).
+                        val deltaSec = clampSeekDeltaSeconds(
+                            totalDx / seekFullDragPx * 90f,
+                            conn.positionMs.value, conn.durationMs.value
+                        )
+                        val deltaMs = (deltaSec * 1000f).toLong()
+                        if (deltaMs != 0L) conn.seekBy(deltaMs)
+                    }
                     gestureMode.intValue = 0
                     break
                 }

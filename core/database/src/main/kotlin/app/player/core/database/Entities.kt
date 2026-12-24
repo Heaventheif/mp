@@ -61,7 +61,9 @@ data class VideoPrefsEntity(
     @PrimaryKey val mediaKey: String,
     val delayUs: Long = 0L,
     val subBottom: Float? = null,
-    val rotate: Int = 1,
+    // AUTO by default; matches the model/VM default (schema 10 has no column
+    // default, so no migration is needed).
+    val rotate: Int = 0,
     val aspect: Int = 3,
     val brightness: Float = -1f,
     val subEnabled: Boolean? = null,

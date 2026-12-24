@@ -1,11 +1,130 @@
 package app.player.playback.engine
 
 import android.content.Context
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.TextureView
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.extractor.text.SubtitleParser
 import app.player.media.dsp.PitchShiftAudioProcessor
+import java.lang.ref.WeakReference
+
+/**
+ * Tracks the video output attached to a player by its exact set/attach
+ * variant, holding only weak references so a destroyed Activity view is never
+ * retained by the service-side player.
+ *
+ * Clearing only fires when the cleared target matches the tracked one, and
+ * [transferTo] re-attaches the SAME variant on a rebuilt player so
+ * Holder / SurfaceTextureListener callbacks are re-registered properly —
+ * instead of reconstructing a raw Surface, which would leak the native object
+ * and drop those callbacks.
+ *
+ * Extracted from SeekFallbackPlayer so the tracking semantics are testable.
+ */
+internal class VideoOutputTracker {
+
+    sealed interface Target {
+        val isValid: Boolean
+    }
+
+    class SurfaceRef(val surface: WeakReference<Surface>) : Target {
+        override val isValid: Boolean get() = surface.get()?.isValid == true
+    }
+
+    class SurfaceViewRef(val view: WeakReference<SurfaceView>) : Target {
+        override val isValid: Boolean get() = view.get()?.holder?.surface?.isValid == true
+    }
+
+    class SurfaceHolderRef(val holder: WeakReference<SurfaceHolder>) : Target {
+        override val isValid: Boolean get() = holder.get()?.surface?.isValid == true
+    }
+
+    class TextureViewRef(val view: WeakReference<TextureView>) : Target {
+        override val isValid: Boolean get() = view.get()?.isAvailable == true
+    }
+
+    @Volatile
+    private var target: Target? = null
+
+    /** Test hook: which variant is tracked right now ("surface", "surfaceView",
+     * "surfaceHolder", "textureView") or null. */
+    internal fun currentTargetVariant(): String? = when (target) {
+        is SurfaceRef -> "surface"
+        is SurfaceViewRef -> "surfaceView"
+        is SurfaceHolderRef -> "surfaceHolder"
+        is TextureViewRef -> "textureView"
+        null -> null
+    }
+
+    fun set(surface: Surface?) {
+        target = surface?.let { SurfaceRef(WeakReference(it)) }
+    }
+
+    fun setView(surfaceView: SurfaceView?) {
+        target = surfaceView?.let { SurfaceViewRef(WeakReference(it)) }
+    }
+
+    fun setHolder(surfaceHolder: SurfaceHolder?) {
+        target = surfaceHolder?.let { SurfaceHolderRef(WeakReference(it)) }
+    }
+
+    fun setTexture(textureView: TextureView?) {
+        target = textureView?.let { TextureViewRef(WeakReference(it)) }
+    }
+
+    fun clear() {
+        target = null
+    }
+
+    fun clear(surface: Surface?) {
+        val t = target
+        if (t is SurfaceRef && t.surface.get() === surface) target = null
+    }
+
+    fun clearView(surfaceView: SurfaceView?) {
+        val t = target
+        if (t is SurfaceViewRef && t.view.get() === surfaceView) target = null
+    }
+
+    fun clearHolder(surfaceHolder: SurfaceHolder?) {
+        val t = target
+        if (t is SurfaceHolderRef && t.holder.get() === surfaceHolder) target = null
+    }
+
+    fun clearTexture(textureView: TextureView?) {
+        val t = target
+        if (t is TextureViewRef && t.view.get() === textureView) target = null
+    }
+
+    /**
+     * Moves the still-valid attached output to [newPlayer] during a fallback
+     * rebuild: clears the matching variant here, then re-attaches the same
+     * variant on [newPlayer].
+     */
+    fun transferTo(newPlayer: Player, clearOld: (Target) -> Unit = {}) {
+        val t = target ?: return
+        target = null
+        clearOld(t)
+        when (t) {
+            is SurfaceRef -> t.surface.get()?.let { s ->
+                if (s.isValid) newPlayer.setVideoSurface(s)
+            }
+            is SurfaceViewRef -> t.view.get()?.let { sv ->
+                if (sv.holder.surface?.isValid == true) newPlayer.setVideoSurfaceView(sv)
+            }
+            is SurfaceHolderRef -> t.holder.get()?.let { h ->
+                if (h.surface?.isValid == true) newPlayer.setVideoSurfaceHolder(h)
+            }
+            is TextureViewRef -> t.view.get()?.let { tv ->
+                if (tv.isAvailable) newPlayer.setVideoTextureView(tv)
+            }
+        }
+    }
+}
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class SeekFallbackPlayer private constructor(
@@ -33,25 +152,76 @@ class SeekFallbackPlayer private constructor(
         )
     )
 
-    @Volatile
-    private var videoSurface: android.view.Surface? = null
+    // M8: the exact attachment variant is tracked so rebuildPlayer() can
+    // re-attach the same one; missing a form left the transfer empty whenever
+    // the output arrived via View/Holder/TextureView.
+    private val videoOutput = VideoOutputTracker()
 
-    /** Surface most recently handed to this player by the session controller, if any. */
-    val currentVideoSurface: android.view.Surface? get() = videoSurface
-
-    override fun setVideoSurface(surface: android.view.Surface?) {
-        videoSurface = surface
+    override fun setVideoSurface(surface: Surface?) {
+        videoOutput.set(surface)
         super.setVideoSurface(surface)
     }
 
+    override fun setVideoSurfaceView(surfaceView: SurfaceView?) {
+        videoOutput.setView(surfaceView)
+        super.setVideoSurfaceView(surfaceView)
+    }
+
+    override fun setVideoSurfaceHolder(surfaceHolder: SurfaceHolder?) {
+        videoOutput.setHolder(surfaceHolder)
+        super.setVideoSurfaceHolder(surfaceHolder)
+    }
+
+    override fun setVideoTextureView(textureView: TextureView?) {
+        videoOutput.setTexture(textureView)
+        super.setVideoTextureView(textureView)
+    }
+
     override fun clearVideoSurface() {
-        videoSurface = null
+        videoOutput.clear()
         super.clearVideoSurface()
     }
 
-    override fun clearVideoSurface(surface: android.view.Surface?) {
-        if (surface === videoSurface) videoSurface = null
+    override fun clearVideoSurface(surface: Surface?) {
+        videoOutput.clear(surface)
         super.clearVideoSurface(surface)
+    }
+
+    override fun clearVideoSurfaceView(surfaceView: SurfaceView?) {
+        videoOutput.clearView(surfaceView)
+        super.clearVideoSurfaceView(surfaceView)
+    }
+
+    override fun clearVideoSurfaceHolder(surfaceHolder: SurfaceHolder?) {
+        videoOutput.clearHolder(surfaceHolder)
+        super.clearVideoSurfaceHolder(surfaceHolder)
+    }
+
+    override fun clearVideoTextureView(textureView: TextureView?) {
+        videoOutput.clearTexture(textureView)
+        super.clearVideoTextureView(textureView)
+    }
+
+    /**
+     * Moves the attached output to [newPlayer] during a fallback rebuild:
+     * clears the matching variant on this player, then re-attaches the still
+     * valid target on [newPlayer] using the SAME variant, so view-attached
+     * callbacks (Holder / SurfaceTextureListener) are re-registered properly.
+     */
+    internal fun transferVideoTargetTo(newPlayer: Player) {
+        videoOutput.transferTo(newPlayer) { target ->
+            // Clear the OLD player's actual output, not just the tracker.
+            when (target) {
+                is VideoOutputTracker.SurfaceRef ->
+                    target.surface.get()?.let { clearVideoSurface(it) }
+                is VideoOutputTracker.SurfaceViewRef ->
+                    target.view.get()?.let { clearVideoSurfaceView(it) }
+                is VideoOutputTracker.SurfaceHolderRef ->
+                    target.holder.get()?.let { clearVideoSurfaceHolder(it) }
+                is VideoOutputTracker.TextureViewRef ->
+                    target.view.get()?.let { clearVideoTextureView(it) }
+            }
+        }
     }
 
     override fun getAvailableCommands(): Player.Commands {

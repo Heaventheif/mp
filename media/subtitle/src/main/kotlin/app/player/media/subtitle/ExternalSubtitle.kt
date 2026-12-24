@@ -4,6 +4,7 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.StringReader
+import java.lang.ref.WeakReference
 
 object ExternalSubtitle {
 
@@ -21,6 +22,10 @@ object ExternalSubtitle {
     private val TAGS = Regex(
         """</?[a-zA-Z][^>]*>|\{\\[^}]*\}|<(?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3}>"""
     )
+    // M3/U2: basic formatting is PRESERVED for the renderer; only these
+    // tags survive the generic strip, plus {\anN} position overrides.
+    private val KEPT_TAGS = setOf("<i>", "</i>", "<b>", "</b>", "<u>", "</u>")
+    private val AN_OVERRIDE = Regex("""\{\\an\d\}""")
     private val XML_DECL = Regex("""<\?xml|<tt\b|<tt:tt\b""", RegexOption.IGNORE_CASE)
 
     fun parse(raw: String, onError: ((Exception) -> Unit)? = null): List<Entry> {
@@ -46,12 +51,23 @@ object ExternalSubtitle {
     }
 
     private fun clean(s: String): String =
-        s.replace(TAGS, "")
+        stripTags(s)
             .replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")
             .replace("&quot;", "\"").replace("&apos;", "'")
             .replace("&#39;", "'").replace("&#34;", "\"")
             .replace("&amp;", "&")
             .lines().joinToString("\n") { it.trim() }.trim()
+
+    /** Strips all tags/overrides EXCEPT <i>/<b>/<u> (any case) and {\anN}. */
+    private fun stripTags(s: String): String {
+        return s.replace(TAGS) { m ->
+            when {
+                m.value.lowercase() in KEPT_TAGS -> m.value
+                AN_OVERRIDE.matches(m.value) -> m.value
+                else -> ""
+            }
+        }
+    }
 
     private fun cleanTtml(s: String): String =
         s.lines().joinToString("\n") { it.trim().replace(Regex("[ \\t]+"), " ") }.trim()
@@ -227,20 +243,49 @@ object ExternalSubtitle {
         return null
     }
 
-    private class Index(val list: List<Entry>, val maxEndPrefix: LongArray)
+    private class Index(val maxEndPrefix: LongArray)
 
-    @Volatile
-    private var index: Index? = null
+    // Identity-keyed bounded cache: lookup compares instances only, and the
+    // list is held through a WeakReference so a replaced subtitle list can be
+    // collected. At most 4 index arrays are retained; cleared slots are pruned.
+    private class IdentityIndexCache(private val maxSize: Int = 4) {
+        private class Slot(val key: WeakReference<List<Entry>>, val index: Index)
+        private val slots = ArrayList<Slot>(maxSize)
+        fun get(list: List<Entry>): Index? {
+            val it = slots.iterator()
+            while (it.hasNext()) {
+                val slot = it.next()
+                val key = slot.key.get()
+                if (key == null) {
+                    it.remove()
+                } else if (key === list) {
+                    return slot.index
+                }
+            }
+            return null
+        }
+        fun put(list: List<Entry>, index: Index) {
+            slots.removeAll { val key = it.key.get(); key == null || key === list }
+            while (slots.size >= maxSize) slots.removeAt(0)
+            slots.add(Slot(WeakReference(list), index))
+        }
+    }
 
-    private fun indexFor(list: List<Entry>): Index {
-        index?.let { if (it.list === list) return it }
+    private val indexLock = Any()
+    private val indexes = IdentityIndexCache()
+
+    private fun indexFor(list: List<Entry>): Index = synchronized(indexLock) {
+        indexes.get(list) ?: Index(buildPrefix(list)).also { indexes.put(list, it) }
+    }
+
+    private fun buildPrefix(list: List<Entry>): LongArray {
         val prefix = LongArray(list.size)
         var m = Long.MIN_VALUE
         for (i in list.indices) {
             if (list[i].endMs > m) m = list[i].endMs
             prefix[i] = m
         }
-        return Index(list, prefix).also { index = it }
+        return prefix
     }
 
     fun activeAt(list: List<Entry>, posMs: Long): String? {

@@ -12,13 +12,13 @@
     <string name="license_dav1d">dav1d</string>
     <string name="license_signalsmith">Signalsmith Stretch/Linear</string>
     <string name="license_androidx">AndroidX و Media3 و Compose</string>
-    <string name="about_license_note">‏FFmpeg 6.0 مرخّص بموجب LGPL-2.1+؛ نص الترخيص مضمَّن في التطبيق ويمكن قراءته كاملاً من زر «عرض» بجانب FFmpeg. مكون NextLib (بما فيه مكتبات FFmpeg المعاد بناءها) مرخّص بموجب GPL-3.0، وشفرته المصدرية المقابلة متاحة عند الطلب من العنوان أدناه.</string>
+    <string name="about_license_note">‏FFmpeg 6.0 مرخّص بموجب LGPL-3.0+؛ نص الترخيص مضمَّن في التطبيق ويمكن قراءته كاملاً من زر «عرض» بجانب FFmpeg. مكون NextLib (بما فيه مكتبات FFmpeg المعاد بناءها) مرخّص بموجب GPL-3.0، وشفرته المصدرية المقابلة متاحة عند الطلب من العنوان أدناه.</string>
     <string name="about_source_offer_title">الشفرة المصدرية المقابلة (GPL-3.0)</string>
     <string name="about_source_offer_text">الشفرة المصدرية الكاملة المقابلة لهذه النسخة متاحة عند طلبها من: %1$s</string>
     <string name="about_source_offer_url">https://github.com/Heaventheif/mp</string>
 
     <string name="license_view">عرض</string>
-    <string name="lgpl_viewer_title">رخصة GNU LGPL-2.1 (النص الكامل)</string>
+    <string name="license_viewer_title">رخصة %1$s (النص الكامل)</string>
 
 
     <string name="section_audio">الصوتيات</string>
@@ -32,6 +32,7 @@
     <string name="loading_list">جارٍ تحميل القائمة</string>
     <string name="no_results">لا نتائج مطابقة</string>
 
+        <string name="mini_player_dismiss">إيقاف التشغيل وإخفاء المشغّل</string>
     <string name="close">إغلاق البحث</string>
     <string name="all_files">كل الملفات</string>
     <string name="folder_root">الذاكرة الداخلية</string>
@@ -65,6 +66,7 @@
     <string name="player_connect_failed">تعذّر الاتصال بالمشغّل</string>
     <string name="player_reconnect">إعادة الاتصال</string>
     <string name="play_start_failed">تعذّر بدء التشغيل الآن — انتظر اكتمال تهيئة المشغّل ثم أعد المحاولة</string>
+        <string name="rename_extension_changed">لا يمكن تغيير امتداد الحاوية عند إعادة التسمية — احتفظ بالامتداد الأصلي أو أنشئ نسخة محوّلة</string>
     <string name="rename_failed">تعذّرت إعادة تسمية الملف</string>
     <string name="rename_same_name">الاسم الجديد مطابق للاسم الحالي</string>
     <string name="rename_bad_name">الاسم غير صالح — تجنّب / و \\ والاسم الفارغ</string>
@@ -113,7 +115,9 @@
     <string name="start_over">البدء من البداية</string>
 
 
-    <string name="eq_title">الصوت</string>
+    <string name="eq_title">المعادل الصوتي</string>
+    <string name="eq_master">تمكين التأثيرات</string>
+    <string name="eq_preamp">تعزيز مستوى الصوت</string>
     <string name="eq_preset">الإعداد الجاهز</string>
     <string name="preset_flat">عادي</string>
     <string name="preset_bass">جهير قوي</string>
@@ -281,6 +285,8 @@
     <string name="value_multiplier">×%s</string>
     <string name="value_multiplier_suffix">%s×</string>
     <string name="subtitle_delay_minus">−0.5</string>
+        <string name="subtitle_delay_minus_fine">−0.1</string>
+    <string name="subtitle_delay_plus_fine">+0.1</string>
     <string name="subtitle_delay_plus">+0.5</string>
     <string name="subtitle_delay_value_fmt">%+.1fث</string>
     <string name="speed_sheet_title">سرعة التشغيل ×%s</string>

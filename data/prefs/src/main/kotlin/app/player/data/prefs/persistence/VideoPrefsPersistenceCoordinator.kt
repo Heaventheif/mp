@@ -532,7 +532,9 @@ class VideoPrefsPersistenceCoordinator(
                 }
             }
         }
-        val row = base.copy(extSubUri = event.uri)
+        // Stamp a fresh modifiedAt so a durable subtitle write is not older than
+        // an existing row (VideoPrefs.toEntity keeps a positive modifiedAt).
+        val row = base.copy(extSubUri = event.uri, modifiedAt = System.currentTimeMillis())
         val result = writeWithRetry(effKey) {
             store.write(effKey, row)
             row

@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_delay_reset">تصفير</string>
+    <string name="settings_delay_plus">+0.5</string>
+    <string name="settings_delay_minus">−0.5</string>
+    <string name="settings_global_delay_desc">إزاحة مبدئية لكل الترجمات بوثيقة الثانية</string>
+    <string name="settings_global_delay">توقيت الترجمة العام</string>
+    <string name="settings_cache_clear_failed">فشل مسح الذاكرة المؤقتة</string>
+    <string name="settings_saf_permission_failed">فشل الحصول على إذن المجلد</string>
+    <string name="settings_cache_cleared">تم مسح ذاكرة التخزين المؤقت</string>
+    <string name="settings_cache_clear">مسح الذاكرة المؤقتة</string>
+    <string name="settings_cache_usage">الاستخدام: %1$s</string>
+    <string name="settings_cache">ذاكرة التخزين المؤقت</string>
+    <string name="settings_saf_remove">إزالة</string>
+    <string name="settings_saf_add">إضافة مجلد</string>
+    <string name="settings_saf_folders_desc">مجلدات إضافية عبر إطار الوصول إلى التخزين لفحص الوسائط</string>
+    <string name="settings_saf_folders">مجلدات SAF خارجية</string>
+    <string name="settings_show_hidden_desc">إدراج الملفات التي تبدأ بنقطة (.في الرتو) وغير المفهرسة</string>
+    <string name="settings_show_hidden">إظهار الملفات المخفية</string>
+    <string name="settings_storage">التخزين</string>
+    <string name="settings_video_audio_desc">متابعة الصوت عند مغادرة شاشة الفيديو</string>
+    <string name="settings_video_audio">تشغيل صوت الفيديو في الخلفية</string>
+    <string name="settings_default_speed_desc">سرعة التشغيل الافتراضية عند بدء ملف جديد</string>
+    <string name="settings_playback">التشغيل</string>
     <string name="settings">الإعدادات</string>
     <string name="settings_edit">تعديل</string>
     <string name="settings_general">عام</string>
@@ -14,6 +36,9 @@
     <string name="settings_pref_sub_none">بلا تفضيل</string>
     <string name="settings_send_hash">إرسال بصمة الملف للمطابقة الدقيقة</string>
     <string name="settings_send_hash_desc">تُرسل بصمة الملف (16 خانة) للخادم للمطابقة التامة — عطّلها إن لم ترغب بإرسالها</string>
+        <string name="settings_lang_desc">لغة واجهة التطبيق</string>
+        <string name="sub_server_clear_confirm_title">مسح إعدادات الخادم؟</string>
+        <string name="sub_server_clear_confirm_text">سيُحذف عنوان الخادم والرمز المحفوظ من هذا الجهاز.</string>
     <string name="sub_server_clear">مسح</string>
     <string name="sub_server_desc">الصق رابط خادم الترجمة والرمز السري (X-App-Token) لاستخدامهما في «تنزيل ترجمة من الإنترنت». يُقبل https فقط.</string>
     <string name="sub_server_hide">إخفاء</string>
@@ -31,5 +56,6 @@
     <string name="sub_server_url_example">https://example.onrender.com</string>
     <string name="subtitle">الترجمة</string>
     <string name="subtitle_style">نمط الترجمة</string>
+    <string name="value_multiplier">×%s</string>
     <string name="value_multiplier_suffix">%s×</string>
 </resources>

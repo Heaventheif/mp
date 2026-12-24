@@ -12,13 +12,13 @@
     <string name="license_dav1d">dav1d</string>
     <string name="license_signalsmith">Signalsmith Stretch/Linear</string>
     <string name="license_androidx">AndroidX, Media3 &amp; Compose</string>
-    <string name="about_license_note">FFmpeg 6.0 is licensed LGPL-2.1+; the license text is bundled in the app and can be read in full via the View button next to FFmpeg. NextLib (including the rebuilt FFmpeg libraries) is licensed GPL-3.0; its corresponding source is available on request at the address below.</string>
+    <string name="about_license_note">FFmpeg 6.0 is licensed LGPL-3.0+; the license text is bundled in the app and can be read in full via the View button next to FFmpeg. NextLib (including the rebuilt FFmpeg libraries) is licensed GPL-3.0, and the GPL-3.0, MIT and BSD license texts are also bundled and viewable in-app.</string>
     <string name="about_source_offer_title">Corresponding source (GPL-3.0)</string>
     <string name="about_source_offer_text">The complete corresponding source code for this build is available upon request at: %1$s</string>
     <string name="about_source_offer_url">https://github.com/Heaventheif/mp</string>
 
     <string name="license_view">View</string>
-    <string name="lgpl_viewer_title">GNU LGPL-2.1 License (full text)</string>
+    <string name="license_viewer_title">%1$s License (full text)</string>
 
     <string name="section_audio">Audio</string>
     <string name="section_video">Videos</string>
@@ -30,6 +30,7 @@
     <string name="loading_list">Loading list</string>
     <string name="no_results">No matching results</string>
 
+        <string name="mini_player_dismiss">Stop playback and hide the player</string>
     <string name="close">Clear search</string>
     <string name="all_files">All files</string>
     <string name="folder_root">Internal storage</string>
@@ -60,6 +61,7 @@
     <string name="player_connect_failed">Could not connect to the player</string>
     <string name="player_reconnect">Reconnect</string>
     <string name="play_start_failed">Could not start playback — wait for the player to finish initializing, then try again</string>
+        <string name="rename_extension_changed">The file extension cannot be changed while renaming — keep the original extension</string>
     <string name="rename_failed">Could not rename the file</string>
     <string name="rename_same_name">The new name is the same as the current one</string>
     <string name="rename_bad_name">Invalid name — avoid / and \\ and empty names</string>
@@ -103,7 +105,9 @@
     <string name="pitch">Pitch</string>
     <string name="start_over">Start from the beginning</string>
 
-    <string name="eq_title">Audio</string>
+    <string name="eq_title">Equalizer</string>
+    <string name="eq_master">Enable effects</string>
+    <string name="eq_preamp">Volume boost</string>
     <string name="eq_preset">Preset</string>
     <string name="preset_flat">Flat</string>
     <string name="preset_bass">Strong bass</string>
@@ -265,6 +269,8 @@
     <string name="value_multiplier">×%s</string>
     <string name="value_multiplier_suffix">%s×</string>
     <string name="subtitle_delay_minus">−0.5</string>
+        <string name="subtitle_delay_minus_fine">−0.1</string>
+    <string name="subtitle_delay_plus_fine">+0.1</string>
     <string name="subtitle_delay_plus">+0.5</string>
     <string name="subtitle_delay_value_fmt">%+.1fs</string>
     <string name="speed_sheet_title">Playback speed ×%s</string>

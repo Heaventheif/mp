@@ -122,13 +122,16 @@ fun AppRoot(
 
         if (!isConnected) return@LaunchedEffect
 
-        // Keep the request until the player accepted it: a recreated activity retries it,
-        // while a torn-down connection cancels the job and leaves it pending.
-        var accepted = false
+        // Keep the request until the job ends: a cancelled job (torn-down
+        // connection / activity recreation) leaves it pending for a retry; a
+        // completed job clears it — accepted or rejected alike.
         val job = conn.launchDurable {
 
             val queue = container.rootExternalQueue.folderQueue(playable.type, request.uri, request.name)
-            accepted = if (queue != null) {
+            // A newer external intent may have replaced this request while the
+            // queue lookup was running: never start the stale one.
+            if (externalPlay.value?.nonce != request.nonce) return@launchDurable
+            if (queue != null) {
 
                 val context = app.player.domain.usecase.ResolveExternalPlayUseCase
                     .queueContext(playable.type, queue.folder, queue.volume)
@@ -138,7 +141,12 @@ fun AppRoot(
             }
         } ?: return@LaunchedEffect
         job.join()
-        if (!job.isCancelled && accepted) externalPlay.value = null
+        // Keep the request pending while disconnected or when the job was
+        // cancelled (connection torn down / activity recreating — a later
+        // connection may retry it). Clear it only after a completed job while
+        // the connection is still live: an explicit rejection must clear the
+        // request, otherwise externalPlayPending stays true forever.
+        if (!job.isCancelled && conn.isConnected.value) externalPlay.value = null
     }
 
     val navDeps = remember(container) {
@@ -162,7 +170,8 @@ fun AppRoot(
         deps = navDeps,
         permissions = permissions,
         actions = actions,
-        messages = messages
+        messages = messages,
+        externalPlayPending = externalPlay.value != null
     )
 
     MediaItemActionsDialogs(actions)

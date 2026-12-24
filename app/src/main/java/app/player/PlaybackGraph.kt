@@ -58,6 +58,9 @@ internal class PlaybackGraph(
             // D-23: durable subtitle results persist through the app-scoped coordinator,
             // independent of any video screen lifetime (RISK-6).
             durableResultSink = data.videoPrefsCoordinator::applyDurableExtSubUri,
+            // H4: the externalChoice persistence consumer runs on the app scope so a
+            // recreated activity cannot cancel the durable copy/delete mid-flight.
+            durableChoiceScope = appScope,
             log = appLogger,
             initialSubDelays = data::initialVideoDelays
         )
