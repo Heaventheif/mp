@@ -69,6 +69,17 @@ jobs:
           test -n "$KEYSTORE_BASE64" || { echo "KEYSTORE_BASE64 secret is missing"; exit 1; }
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
 
+      - name: Restore Gradle wrapper JAR if missing
+        run: |
+          set -euo pipefail
+          jar=gradle/wrapper/gradle-wrapper.jar
+          if [ ! -f "$jar" ]; then
+            tmp=$(mktemp -d)
+            touch "$tmp/settings.gradle"
+            gradle -p "$tmp" wrapper
+            cp "$tmp/$jar" "$jar"
+          fi
+
       - name: Build signed APK
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/release.p12
