@@ -31,6 +31,7 @@ import app.player.ui.common.SkeletonList
 import app.player.shell.drawer.AppDrawer
 import app.player.shell.mini.MiniPlayerBar
 import app.player.playback.client.PlayerConnection
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private class NavEntryViewModelStoreOwner(
@@ -88,6 +89,7 @@ fun AppNavHost(
 
     val hasItem by conn.hasItem.collectAsStateWithLifecycle()
     val mediaType by conn.mediaType.collectAsStateWithLifecycle()
+    val videoOpenPending by conn.videoOpenPending.collectAsStateWithLifecycle()
 
     // Null until the stored preference loads, so cold start or recreation cannot
     // mistake the default value for an explicit "background audio off".
@@ -100,12 +102,27 @@ fun AppNavHost(
     val screen = backStack.current
 
     // Turning background video off while a video plays on another screen must not
-    // leave audio playing with no visible video.
-    LaunchedEffect(videoBackgroundAudio, screen, mediaType, hasItem, externalPlayPending) {
-        if (!externalPlayPending && videoBackgroundAudio == false && hasItem && mediaType == 1 &&
-            screen !is Screen.VideoPlayer
+    // leave audio playing with no visible video. A fresh play request (queue set,
+    // navigation not pushed yet) is exempt until the player screen opens.
+    LaunchedEffect(
+        videoBackgroundAudio, screen, mediaType, hasItem, externalPlayPending, videoOpenPending
+    ) {
+        if (!externalPlayPending && !videoOpenPending && videoBackgroundAudio == false &&
+            hasItem && mediaType == 1 && screen !is Screen.VideoPlayer
         ) {
             conn.stopPlayback()
+        }
+    }
+    // Clear the pending marker once the player screen owns the video item, or
+    // after a short grace period when no navigation follows (failed/rejected
+    // requests clear it in PlayerConnection).
+    LaunchedEffect(videoOpenPending, screen) {
+        if (!videoOpenPending) return@LaunchedEffect
+        if (screen is Screen.VideoPlayer) {
+            conn.clearVideoOpenPending()
+        } else {
+            delay(2_000)
+            conn.clearVideoOpenPending()
         }
     }
     val activeEntryKeys = backStack.stack.mapIndexed { index, entry ->

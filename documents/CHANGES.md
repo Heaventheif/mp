@@ -225,6 +225,22 @@ concise description of the actual change.
 - `Tests/tests/...` -> new regression cases: Text renderer attribution, preferred
   subtitle language tie-break, UTF-16 BOM HTML, seek-delta clamp (V-29).
 
+## Silent-player follow-up (user report: no audio/video, no logcat error)
+
+- `media/audio-dsp/.../PitchShiftAudioProcessor.kt` `queueInput` -> passthrough
+  path copied from `inputBuffer` after its position was set to limit, so every
+  normal (non-shifted) buffer produced zero bytes. The whole-buffer path now
+  copies through `inputBuffer.duplicate()`; the trailing partial-frame offset
+  is `inStart + fromInput` (was computed from the moved position).
+- `media/player-client/.../PlayerConnection.kt` -> new `videoOpenPending`
+  StateFlow, set before a video `playItems`/`playSingle` request, cleared on
+  failure or `release()`.
+- `app/.../nav/AppNavHost.kt` -> the video auto-stop effect now skips while
+  `videoOpenPending` is true; a second effect clears the flag on
+  `Screen.VideoPlayer` or after a 2 s grace period.
+- `documents/ISSUES.md` -> BUG-25, BUG-26; RISK-9 updated with the static ABI
+  check result.
+
 ## GPL corresponding-source package (outside source tree)
 
 - `../nextlib-gpl/` (chat workspace) -> binary `nextlib-media3ext-0.8.4-fsmedia-s1.aar`
@@ -239,3 +255,8 @@ concise description of the actual change.
   `fs media.zip`: `review_v3` source and build files plus
   the `nextlib-gpl/` folder with NextLib, FFmpeg, libvpx sources, build script and
   GPL-3.0 text (V-34).
+- Clean source archive `fs2.zip`: `review_v3` text source, Gradle text files and
+  the `local-maven/` folder (NextLib and AV1 decoder AAR/POM files needed to build
+  the APK); no `nextlib-gpl/` folder, no `gradle-wrapper.jar` and no test material
+  (V-35). `local-maven/` was added back at the user's request because the APK
+  cannot be built without it.

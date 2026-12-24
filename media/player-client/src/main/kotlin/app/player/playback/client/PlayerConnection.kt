@@ -12,6 +12,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.session.SessionCommand
 import app.player.core.model.UiMedia
+import app.player.core.model.MediaType
 import app.player.core.model.Pitch
 import app.player.core.model.RepeatMode
 
@@ -86,6 +87,19 @@ class PlayerConnection(
 
     private val _playStartFailed = MutableStateFlow(false)
     val playStartFailed: StateFlow<Boolean> = _playStartFailed
+
+    private val _videoOpenPending = MutableStateFlow(false)
+
+    /**
+     * True from a video play request until the player screen clears it (or a
+     * short grace period ends). The shell must not auto-stop a video item on
+     * another screen while navigation to Screen.VideoPlayer is still in flight.
+     */
+    val videoOpenPending: StateFlow<Boolean> = _videoOpenPending
+
+    fun clearVideoOpenPending() {
+        _videoOpenPending.value = false
+    }
 
     private val _connected = MutableStateFlow(false)
 
@@ -365,6 +379,7 @@ class PlayerConnection(
         connector.release(mirror.listener)
         _controllerFlow.value = null
         _connected.value = false
+        _videoOpenPending.value = false
         synchronized(keyRemapLock) { keyRemaps.clear() }
         scope.cancel()
     }
@@ -387,12 +402,23 @@ class PlayerConnection(
         index: Int,
         contextTag: String,
         startOver: Boolean = false
-    ): Boolean = queue.playItems(items, index, contextTag, startOver)
+    ): Boolean {
+        // Mark a video request before the queue lands: PlayerStateMirror exposes
+        // hasItem/mediaType=video while the caller still awaits navigation.
+        if (items.getOrNull(index)?.type == MediaType.VIDEO) _videoOpenPending.value = true
+        val ok = queue.playItems(items, index, contextTag, startOver)
+        if (!ok) _videoOpenPending.value = false
+        return ok
+    }
 
     suspend fun playNext(entity: UiMedia) = queue.playNext(entity)
 
-    suspend fun playSingle(uri: Uri, name: String, type: Int): Boolean =
-        queue.playSingle(uri, name, type)
+    suspend fun playSingle(uri: Uri, name: String, type: Int): Boolean {
+        if (type == MediaType.VIDEO.code) _videoOpenPending.value = true
+        val ok = queue.playSingle(uri, name, type)
+        if (!ok) _videoOpenPending.value = false
+        return ok
+    }
 
     private fun runWithController(command: (MediaController) -> Unit) {
         val c = controller

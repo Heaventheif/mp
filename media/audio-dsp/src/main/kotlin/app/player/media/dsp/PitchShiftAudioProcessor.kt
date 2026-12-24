@@ -109,6 +109,7 @@ class PitchShiftAudioProcessor(
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        val inStart = inputBuffer.position()
         val inBytes = inputBuffer.remaining()
         if (bytesPerFrame <= 0) {
             // Unconfigured: discard so the sink cannot spin on unread input.
@@ -116,50 +117,58 @@ class PitchShiftAudioProcessor(
             inputBuffer.position(inputBuffer.limit())
             return
         }
-        val totalBytes = carrySize + inBytes
+        val oldCarry = carrySize
+        val totalBytes = oldCarry + inBytes
         val frames = totalBytes / bytesPerFrame
         if (frames == 0) {
             // Still less than one frame: keep the bytes for the next buffer so a
             // split sample frame never loses its channels.
-            val keep = minOf(inBytes, carry.size - carrySize)
+            val keep = minOf(inBytes, carry.size - oldCarry)
             if (keep > 0) {
-                inputBuffer.get(carry, carrySize, keep)
-                carrySize += keep
+                inputBuffer.get(carry, oldCarry, keep)
+                carrySize = oldCarry + keep
             }
             inputBuffer.position(inputBuffer.limit())
             return
         }
         val usedBytes = frames * bytesPerFrame
         val trailing = totalBytes - usedBytes
+        val fromInput = usedBytes - oldCarry
 
         // A partial frame left over from the previous buffer must be prepended
         // to the input of this one; JNI needs one contiguous direct buffer.
         val src: ByteBuffer
         val startPos: Int
-        if (carrySize == 0 && trailing == 0) {
-            src = inputBuffer
-            startPos = inputBuffer.position()
+        if (oldCarry == 0 && trailing == 0) {
+            // Use a view, not inputBuffer itself: consuming inputBuffer below
+            // must not hide these samples from putBounded().
+            startPos = inStart
+            src = inputBuffer.duplicate().also {
+                it.limit(inStart + usedBytes)
+                it.position(inStart)
+            }
         } else {
             val scratchBuf = scratchFor(usedBytes)
             scratchBuf.clear()
-            if (carrySize > 0) scratchBuf.put(carry, 0, carrySize)
-            val fromInput = usedBytes - carrySize
+            if (oldCarry > 0) scratchBuf.put(carry, 0, oldCarry)
             val savedLimit = inputBuffer.limit()
-            inputBuffer.limit(inputBuffer.position() + fromInput)
+            inputBuffer.limit(inStart + fromInput)
             scratchBuf.put(inputBuffer)
             inputBuffer.limit(savedLimit)
             scratchBuf.flip()
             src = scratchBuf
             startPos = 0
         }
-        val trailingStart = inputBuffer.position() + (usedBytes - carrySize)
-        carrySize = if (trailing > 0) {
-            val savedPos = inputBuffer.position()
-            inputBuffer.position(trailingStart)
+
+        // Park the trailing partial frame for the next buffer. Its offset is
+        // fixed: the scratch copy above moved inputBuffer.position().
+        if (trailing > 0) {
+            inputBuffer.position(inStart + fromInput)
             inputBuffer.get(carry, 0, trailing)
-            inputBuffer.position(savedPos)
-            trailing
-        } else 0
+            carrySize = trailing
+        } else {
+            carrySize = 0
+        }
         // The sink requires every input byte to be consumed, even bytes parked in carry.
         inputBuffer.position(inputBuffer.limit())
 
