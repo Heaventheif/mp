@@ -8,6 +8,7 @@ enum class TranscodeFailureReason(@StringRes val messageRes: Int) {
     TIMEOUT(R.string.transcode_reason_timeout),
     TOO_LONG(R.string.transcode_reason_too_long),
     DURATION_UNKNOWN(R.string.transcode_reason_duration_unknown),
+    AUDIO_DECODER_UNSUPPORTED(R.string.transcode_reason_audio_decoder_unsupported),
     FGS_NOT_ALLOWED(R.string.transcode_reason_fgs_not_allowed),
     CANCELLED(R.string.transcode_cancelled),
     IO(R.string.transcode_reason_io),
@@ -26,6 +27,7 @@ enum class TranscodeFailureReason(@StringRes val messageRes: Int) {
                 reason == "timeout" -> TIMEOUT
                 reason == "too_long" -> TOO_LONG
                 reason == "duration_unknown" -> DURATION_UNKNOWN
+                reason == "audio_decoder_unsupported" -> AUDIO_DECODER_UNSUPPORTED
                 reason == "fgs_not_allowed" || reason == "fgs_start_failed" -> FGS_NOT_ALLOWED
                 reason == "cancelled" -> CANCELLED
                 reason.startsWith("ERROR_CODE_IO") -> IO

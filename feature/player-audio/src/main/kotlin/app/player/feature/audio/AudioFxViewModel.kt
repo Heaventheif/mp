@@ -171,25 +171,39 @@ class AudioFxViewModel internal constructor(
         }
     }
 
+    // Persist jobs run strictly in submission order: each waits for the
+    // previous one before taking writeMutex, so concurrent appScope launches
+    // cannot reorder writes on Dispatchers.Default.
+    @Volatile private var persistTail: kotlinx.coroutines.Job? = null
+
+    private fun enqueuePersist(block: suspend () -> Unit) {
+        val prev = persistTail
+        val job = appScope.launch {
+            prev?.join()
+            writeMutex.withLock { block() }
+        }
+        persistTail = job
+    }
+
     fun updateNow(new: AudioFxState) {
         _ui.update { it.copy(local = new) }
-        loadedState = new
-        appScope.launch { writeMutex.withLock { audioFxStore.set(new) } }
+        enqueuePersist {
+            audioFxStore.set(new)
+            loadedState = new
+        }
     }
 
     fun persist() {
         val current = _ui.value.local ?: return
-        appScope.launch {
-            writeMutex.withLock {
-                val base = loadedState
-                val merged = if (base != null) {
-                    mergeExternalAudioFx(current, base, audioFxStore.flow.first())
-                } else {
-                    current
-                }
-                audioFxStore.set(merged)
-                loadedState = merged
+        enqueuePersist {
+            val base = loadedState
+            val merged = if (base != null) {
+                mergeExternalAudioFx(current, base, audioFxStore.flow.first())
+            } else {
+                current
             }
+            audioFxStore.set(merged)
+            loadedState = merged
         }
     }
 

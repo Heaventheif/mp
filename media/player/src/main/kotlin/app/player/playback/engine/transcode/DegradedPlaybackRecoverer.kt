@@ -48,6 +48,7 @@ internal class DegradedPlaybackRecoverer(
         suspendCatching {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
                 .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
                 .build()
@@ -57,6 +58,19 @@ internal class DegradedPlaybackRecoverer(
     fun clearRecoveryGuards() {
         videoDisabledUri = null
         silentUri = null
+    }
+
+    /** Clears sticky audio/video track-type disables so a replayed URI is not
+     * stuck silent or video-less after playback was stopped. */
+    fun clearTrackTypeDisables() {
+        suspendCatching {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                .build()
+        }.onFailure { log.warn("Transcode", "clearTrackTypeDisables failed", it) }
     }
 
     fun recoverWithoutVideo(): Boolean {

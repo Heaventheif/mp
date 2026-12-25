@@ -51,6 +51,7 @@ class PlaybackParamsAuthority(
     }
 
     fun onAudioFxPitch(pitch: Float) {
+        if (!pitch.isFinite() || pitch <= 0f) return
         audioPitch = pitch
         applyForCurrent()
     }
@@ -78,13 +79,14 @@ class PlaybackParamsAuthority(
     }
 
     fun onSpeedRequest(speed: Float) {
+        if (!speed.isFinite() || speed <= 0f) return
         val clamped = speed.coerceIn(SPEED_MIN, SPEED_MAX)
         player.currentMediaItem?.mediaId?.let { requestedSpeed = it to clamped }
         writeIfChanged(paramsFor(isVideo(), clamped, audioPitch))
     }
 
     fun onRestoredVideoSpeed(speed: Float, isVideo: Boolean) {
-        if (speed <= 0f) return
+        if (!speed.isFinite() || speed <= 0f) return
         writeIfChanged(paramsFor(isVideo, speed, audioPitch))
     }
 

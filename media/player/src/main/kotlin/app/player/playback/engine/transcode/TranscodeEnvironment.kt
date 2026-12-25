@@ -15,4 +15,11 @@ interface TranscodeEnvironment {
     }
 
     fun stopTranscodeService()
+
+    /**
+     * True when at least one audio track has a platform (MediaCodec) decoder,
+     * or when the source has no audio track. Transformer can only use platform
+     * decoders, so a source without one must fail before a service is started.
+     */
+    suspend fun hasPlatformAudioDecoder(sourceUri: Uri): Boolean = true
 }

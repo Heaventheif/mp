@@ -5,6 +5,15 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import app.player.media.subtitle.OffsetSubtitleParserFactory
 
+internal fun selectedBitmapNow(player: Player): Boolean =
+    player.currentTracks.groups.any { g ->
+        g.type == C.TRACK_TYPE_TEXT && (0 until g.length).any { i ->
+            g.isTrackSelected(i) &&
+                app.player.media.subtitle.OffsetSubtitleParserFactory
+                    .isBitmapMime(g.getTrackFormat(i).sampleMimeType)
+        }
+    }
+
 internal class SubtitleDelayHandler(
 
     val factory: OffsetSubtitleParserFactory,
@@ -88,8 +97,10 @@ internal class SubtitleDelayHandler(
                     stillApplied = offsetUs == newUs,
                     hasTextTrackGroup = player.currentTracks.groups
                         .any { it.type == C.TRACK_TYPE_TEXT },
-                    hasTextParsers = factory.hasTextParsers,
-                    hasTextCues = factory.cueStore.hasTextCues,
+                    // Re-check the selected track: parser stores can be stale after
+                    // a text -> bitmap switch inside the same item.
+                    hasTextParsers = !selectedBitmapNow(player) && factory.hasTextParsers,
+                    hasTextCues = !selectedBitmapNow(player) && factory.cueStore.hasTextCues,
                     covered = factory.cueStore.hasTextCues &&
                         factory.cueStore.covers(
                             player.currentPosition * 1000 - newUs

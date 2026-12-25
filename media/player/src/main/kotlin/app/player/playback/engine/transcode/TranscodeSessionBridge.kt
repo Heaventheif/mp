@@ -10,6 +10,7 @@ import app.player.core.log.AppLogger
 import app.player.core.log.NoopAppLogger
 import app.player.core.suspendCatching
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -38,6 +39,9 @@ internal class TranscodeSessionBridge(
     private var pendingAttemptId: Long = 0L
 
     private var watcher: Job? = null
+
+    private var preflight: Job? = null
+    private var preflightSource: Uri? = null
 
     fun currentTranscoded(): Pair<Uri, Uri>? =
         activeTranscoded?.takeIf { player.currentMediaItem?.localConfiguration?.uri == it.second }
@@ -79,46 +83,100 @@ internal class TranscodeSessionBridge(
             return
         }
 
-        session.scope.launch {
+        preflight?.cancel()
+        preflightSource = uri
+        var serviceStarted = false
+        val job = session.scope.launch(start = CoroutineStart.LAZY) {
+            val self = coroutineContext[Job]
+            try {
+                val knownMs = if (durationMs > 0L) durationMs
+                else suspendCatching { environment.resolveDurationMs(uri) }.getOrDefault(C.TIME_UNSET)
 
-            val knownMs = if (durationMs > 0L) durationMs
-            else suspendCatching { environment.resolveDurationMs(uri) }.getOrDefault(C.TIME_UNSET)
+                if (session.released ||
+                    preflight !== self ||
+                    player.currentMediaItem?.localConfiguration?.uri != uri
+                ) {
+                    // The attempt never started a service: make it inert so nothing
+                    // can publish under its id.
+                    repo.abandonAttempt(attemptId)
+                    repo.clearAttempt(uri)
+                    return@launch
+                }
 
-            if (session.released ||
-                player.currentMediaItem?.localConfiguration?.uri != uri
-            ) {
-                // The attempt never started a service: make it inert so nothing
-                // can publish under its id.
-                repo.abandonAttempt(attemptId)
-                repo.clearAttempt(uri)
-                return@launch
-            }
+                if (knownMs == C.TIME_UNSET || knownMs <= 0L) {
+                    // Unknown duration is never treated as safe: the 6h limit cannot be enforced.
+                    repo.updateStateForAttempt(attemptId, TranscodeState.Failed(uri, "duration_unknown"))
+                    recoverer.playWithoutAudio()
+                    return@launch
+                }
+                if (knownMs > SmartMediaPlayerManager.MAX_TRANSCODE_DURATION_MS) {
+                    repo.updateStateForAttempt(attemptId, TranscodeState.Failed(uri, "too_long"))
+                    recoverer.playWithoutAudio()
+                    return@launch
+                }
 
-            if (knownMs == C.TIME_UNSET || knownMs <= 0L) {
-                // Unknown duration is never treated as safe: the 6h limit cannot be enforced.
-                repo.updateStateForAttempt(attemptId, TranscodeState.Failed(uri, "duration_unknown"))
-                recoverer.playWithoutAudio()
-                return@launch
-            }
-            if (knownMs > SmartMediaPlayerManager.MAX_TRANSCODE_DURATION_MS) {
-                repo.updateStateForAttempt(attemptId, TranscodeState.Failed(uri, "too_long"))
-                recoverer.playWithoutAudio()
-                return@launch
-            }
+                val spaceResult = suspendCatching {
+                    environment.hasEnoughSpace(uri)
+                }
+                spaceResult.onFailure { log.warn("Transcode", "disk space check failed", it) }
 
-            val spaceResult = suspendCatching {
-                environment.hasEnoughSpace(uri)
-            }
-            spaceResult.onFailure { log.warn("Transcode", "disk space check failed", it) }
-            if (!spaceResult.getOrDefault(false)) {
+                // The item can change or the session release while the disk-space
+                // check suspends: never act on the stale item afterwards.
+                if (session.released ||
+                    preflight !== self ||
+                    player.currentMediaItem?.localConfiguration?.uri != uri
+                ) {
+                    repo.abandonAttempt(attemptId)
+                    repo.clearAttempt(uri)
+                    return@launch
+                }
+                if (!spaceResult.getOrDefault(false)) {
 
-                repo.updateStateForAttempt(attemptId, TranscodeState.Failed(uri, "no_space"))
-                repo.clearAttempt(uri)
-                recoverer.playWithoutAudio()
-                return@launch
+                    repo.updateStateForAttempt(attemptId, TranscodeState.Failed(uri, "no_space"))
+                    repo.clearAttempt(uri)
+                    recoverer.playWithoutAudio()
+                    return@launch
+                }
+
+                // Transformer has only platform decoders; fail before the
+                // foreground service when no audio track can be decoded.
+                val decoderResult = suspendCatching {
+                    environment.hasPlatformAudioDecoder(uri)
+                }
+                decoderResult.onFailure { log.warn("Transcode", "audio decoder probe failed", it) }
+                if (session.released ||
+                    preflight !== self ||
+                    player.currentMediaItem?.localConfiguration?.uri != uri
+                ) {
+                    repo.abandonAttempt(attemptId)
+                    repo.clearAttempt(uri)
+                    return@launch
+                }
+                if (!decoderResult.getOrDefault(true)) {
+                    repo.updateStateForAttempt(
+                        attemptId,
+                        TranscodeState.Failed(uri, "audio_decoder_unsupported")
+                    )
+                    recoverer.playWithoutAudio()
+                    return@launch
+                }
+                serviceStarted = true
+                startTranscodeService(uri, item, attemptId)
+            } catch (e: CancellationException) {
+                if (!serviceStarted) {
+                    repo.abandonAttempt(attemptId)
+                    repo.clearAttempt(uri)
+                }
+                throw e
+            } finally {
+                if (preflight === self) {
+                    preflight = null
+                    preflightSource = null
+                }
             }
-            startTranscodeService(uri, item, attemptId)
         }
+        preflight = job
+        job.start()
     }
 
     private fun startTranscodeService(sourceUri: Uri, item: MediaItem, attemptId: Long) {
@@ -194,6 +252,13 @@ internal class TranscodeSessionBridge(
     }
 
     private fun cancelPendingTranscode() {
+        preflight?.let { job ->
+            preflight = null
+            val src = preflightSource
+            preflightSource = null
+            job.cancel()
+            if (src != null) repo.clearAttempt(src)
+        }
         val src = pendingSource ?: return
         val attemptId = pendingAttemptId
         pendingSource = null

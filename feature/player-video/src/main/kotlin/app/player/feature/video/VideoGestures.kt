@@ -190,12 +190,18 @@ internal fun Modifier.videoPanGestures(
 
             val subDragSlopPx = with(screenDensity) { 12.dp.toPx() }
             val modeSlopPx = with(screenDensity) { 48.dp.toPx() }
-            val fullDragPx = with(screenDensity) { 500.dp.toPx() }
+            // Scale with the container height so landscape phones (where the
+            // player is only ~360-411 dp tall) can still sweep 0% -> 100%.
+            val fullDragPx = minOf(with(screenDensity) { 500.dp.toPx() }, size.height * 0.75f)
             // M1/U2: full horizontal swipe maps to +/- 90 seconds of seek delta.
             val seekFullDragPx = fullDragPx
             var totalDx = 0f
             var totalDy = 0f
             var mode = 0
+            // Anchor captured once when swipe-to-seek starts; the live position
+            // keeps moving during playback and must not shift the preview/commit.
+            var seekAnchorPosMs = 0L
+            var seekAnchorDurationMs = 0L
             while (true) {
                 val event = awaitPointerEvent()
 
@@ -224,6 +230,10 @@ internal fun Modifier.videoPanGestures(
                         // sideways drift during an active hold-to-seek cannot stack
                         // BOTH modes and teleport the position on release.
                         mode = if (holdGate.panStarts()) 6 else 5
+                        if (mode == 6) {
+                            seekAnchorPosMs = conn.positionMs.value
+                            seekAnchorDurationMs = conn.durationMs.value
+                        }
                     }
                 }
                 when (mode) {
@@ -273,7 +283,7 @@ internal fun Modifier.videoPanGestures(
                         gestureMode.intValue = 6
                         val deltaSec = clampSeekDeltaSeconds(
                             totalDx / seekFullDragPx * 90f,
-                            conn.positionMs.value, conn.durationMs.value
+                            seekAnchorPosMs, seekAnchorDurationMs
                         )
                         gestureValue.floatValue = deltaSec
                         change.consume()
@@ -283,13 +293,13 @@ internal fun Modifier.videoPanGestures(
                 }
                 if (event.changes.all { !it.pressed }) {
                     if (mode == 6) {
-                        // Commit the swipe-to-seek once, on release (clamped to the media bounds).
+                        // Commit relative to the drag-start anchor, not the release-time position.
                         val deltaSec = clampSeekDeltaSeconds(
                             totalDx / seekFullDragPx * 90f,
-                            conn.positionMs.value, conn.durationMs.value
+                            seekAnchorPosMs, seekAnchorDurationMs
                         )
                         val deltaMs = (deltaSec * 1000f).toLong()
-                        if (deltaMs != 0L) conn.seekBy(deltaMs)
+                        if (deltaMs != 0L) conn.seekTo(seekAnchorPosMs + deltaMs)
                     }
                     gestureMode.intValue = 0
                     break

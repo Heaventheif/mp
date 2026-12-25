@@ -186,6 +186,7 @@ fun AudioFxScreen(
                     )
                     VoicePresets.SELECTABLE.forEach { voice ->
                         DropdownMenuItem(
+                            enabled = info?.voiceFallback != true,
                             text = { Text(voicePresetLabel(voice.id)) },
                             onClick = {
                                 voiceMenu = false
@@ -334,6 +335,7 @@ fun AudioFxScreen(
             ),
             fraction = Pitch.toFraction(effectivePitch),
             enabled = effectsEnabled,
+            steps = Pitch.SLIDER_STEPS,
             onChange = { fraction ->
                 val newPitch = Pitch.fromFraction(fraction)
                 vm.edit { it.copy(voicePreset = VoicePresets.MANUAL, pitch = newPitch) }
@@ -342,6 +344,10 @@ fun AudioFxScreen(
             },
             onFinish = {
                 vm.persist()
+            },
+            onReset = {
+                vm.updateNow(state.copy(voicePreset = VoicePresets.MANUAL, pitch = 1f))
+                vm.setPitchLive(1f)
             }
         )
 
@@ -506,11 +512,17 @@ private fun LabeledSlider(
     enabled: Boolean = true,
     onChange: (Float) -> Unit,
     onFinish: () -> Unit = {},
-    steps: Int = 0
+    steps: Int = 0,
+    onReset: (() -> Unit)? = null
 ) {
     Column(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, modifier = Modifier.weight(1f))
+            if (onReset != null) {
+                TextButton(enabled = enabled, onClick = onReset) {
+                    Text(stringResource(R.string.value_multiplier, "1.00"))
+                }
+            }
             Text(
                 valueText,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

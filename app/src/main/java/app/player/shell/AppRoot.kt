@@ -19,6 +19,14 @@ import app.player.shell.nav.AppBackStack
 import app.player.shell.nav.AppNavHost
 import app.player.shell.nav.Screen
 
+/** A newer external intent replaces the nonce; never clear that newer request. */
+internal fun shouldClearExternalPlay(
+    currentNonce: Long?,
+    requestNonce: Long,
+    connected: Boolean,
+    jobCancelled: Boolean
+): Boolean = !jobCancelled && connected && currentNonce == requestNonce
+
 @Composable
 fun AppRoot(
     backStack: AppBackStack,
@@ -146,7 +154,15 @@ fun AppRoot(
         // connection may retry it). Clear it only after a completed job while
         // the connection is still live: an explicit rejection must clear the
         // request, otherwise externalPlayPending stays true forever.
-        if (!job.isCancelled && conn.isConnected.value) externalPlay.value = null
+        if (shouldClearExternalPlay(
+                currentNonce = externalPlay.value?.nonce,
+                requestNonce = request.nonce,
+                connected = conn.isConnected.value,
+                jobCancelled = job.isCancelled
+            )
+        ) {
+            externalPlay.value = null
+        }
     }
 
     val navDeps = remember(container) {

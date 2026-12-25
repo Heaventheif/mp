@@ -105,4 +105,54 @@ class PlaybackParamsAuthorityTest {
         authority.clearHoldTransient()
         assertEquals(false, authority.holdActive)
     }
+
+    @Test
+    fun `non-finite and non-positive speed requests are ignored`() {
+        val player = playerWith(videoItem("k6"), speed = 1.25f)
+        val authority = PlaybackParamsAuthority(player)
+
+        authority.onSpeedRequest(Float.NaN)
+        authority.onSpeedRequest(Float.POSITIVE_INFINITY)
+        authority.onSpeedRequest(0f)
+        authority.onSpeedRequest(-2f)
+
+        assertEquals(1.25f, player.playbackParameters.speed)
+    }
+
+    @Test
+    fun `non-finite and non-positive audio fx pitch is ignored`() {
+        val player = playerWith(videoItem("k7"), speed = 1f)
+        val authority = PlaybackParamsAuthority(player)
+
+        authority.onAudioFxPitch(Float.NaN)
+        authority.onAudioFxPitch(Float.NEGATIVE_INFINITY)
+        authority.onAudioFxPitch(0f)
+        authority.onAudioFxPitch(-1f)
+
+        assertEquals(1f, player.playbackParameters.pitch)
+    }
+
+    @Test
+    fun `non-finite and non-positive restored speed is ignored`() {
+        val player = playerWith(videoItem("k8"), speed = 1f)
+        val authority = PlaybackParamsAuthority(player)
+
+        authority.onRestoredVideoSpeed(Float.NaN, isVideo = true)
+        authority.onRestoredVideoSpeed(0f, isVideo = true)
+        authority.onRestoredVideoSpeed(-1f, isVideo = true)
+        assertEquals(1f, player.playbackParameters.speed)
+
+        authority.onRestoredVideoSpeed(1.5f, isVideo = true)
+        assertEquals(1.5f, player.playbackParameters.speed)
+    }
+
+    @Test
+    fun `hold with invalid speed is rejected`() {
+        val player = playerWith(videoItem("k9"), speed = 1f)
+        val authority = PlaybackParamsAuthority(player)
+
+        assertEquals(false, authority.beginHold(Float.NaN))
+        assertEquals(false, authority.beginHold(0f))
+        assertEquals(1f, player.playbackParameters.speed)
+    }
 }

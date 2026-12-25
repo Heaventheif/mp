@@ -33,6 +33,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +76,7 @@ fun SubtitleStyleSheet(
     onDismiss: () -> Unit,
     videoPlayer: Boolean = false
 ) {
-    var local by remember { mutableStateOf(style) }
+    var local by rememberSaveable(stateSaver = SubtitleStyleSaver) { mutableStateOf(style) }
 
     PlayerSheet(
         onDismiss = onDismiss,
@@ -236,8 +239,9 @@ private fun SubtitleStylePreview(style: SubtitleStyle) {
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
-                    // Capped so the sample text never gets pushed out of the card.
-                    .padding(bottom = (style.bottomMarginFraction * 110f).coerceAtMost(70f).dp)
+                    // Scales across the full 0..0.95 range (max ~84% of the
+                    // 140.dp card) so high margin values still move the preview.
+                    .padding(bottom = (style.bottomMarginFraction * 124f).coerceIn(0f, 88f).dp)
                     .background(
                         Color.Black.copy(alpha = style.backgroundOpacity.coerceIn(0f, 1f)),
                         RoundedCornerShape(4.dp)
@@ -406,3 +410,23 @@ internal fun NamedColorSwatches(
         }
     }
 }
+
+private val SubtitleStyleSaver: Saver<SubtitleStyle, Any> = listSaver(
+    save = { s ->
+        listOf(
+            s.sizeFraction, s.textColor, s.outlineFraction, s.outlineColor,
+            s.bottomMarginFraction, s.ignoreEmbedded, s.backgroundOpacity
+        )
+    },
+    restore = { v ->
+        SubtitleStyle(
+            sizeFraction = v[0] as Float,
+            textColor = v[1] as Int,
+            outlineFraction = v[2] as Float,
+            outlineColor = v[3] as Int,
+            bottomMarginFraction = v[4] as Float,
+            ignoreEmbedded = v[5] as Boolean,
+            backgroundOpacity = v[6] as Float
+        )
+    }
+)

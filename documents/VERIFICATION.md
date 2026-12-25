@@ -6,6 +6,7 @@
 |---|---|---|---|
 | 2026-12-24 | sandbox (Debian, Python 3.12.16) | Java 21.0.13 runtime only | No `gradle` on PATH, `ANDROID_HOME` unset — L2+ impossible here (historical, see below) |
 | 2026-12-24 | sandbox + `/tmp/toolchain` | JDK 21.0.13.1 (Temurin), Gradle 9.9.4 (wrapper), Android SDK platform 37.1, build-tools 37.0.0 + 36.0.0, platform-tools 37.0.3, NDK 28.2.13676358 | Temporary toolchain installed under `/tmp/toolchain` (`JAVA_HOME`, `ANDROID_HOME`, `GRADLE_USER_HOME=/tmp/gradle-home`). 4 GiB RAM; test tasks need `--max-workers=1` (parallel run lost the Gradle daemon). |
+| 2026-12-25 | sandbox + `~/toolchain` | JDK 21.0.5 (Temurin, GitHub release; Adoptium API returned 403), Gradle 9.9.4, Android SDK platform 37.1, build-tools 37.0.0 + 36.0.0, platform-tools 37.0.3, NDK 28.2.13676358, CMake 3.31.0; wrapper jar generated from Gradle 9.9.4 | Installed under `~/toolchain` (persists in chat home). 4 GiB RAM; full suite needs `--max-workers=1 -Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=384m -Pkotlin.daemon.jvmargs=-Xmx512m` (default 1.5 GiB daemon was killed during database tests). |
 
 ## Verification matrix
 
@@ -49,6 +50,11 @@ L4 device · L5 release.
 | V-33 | L1 | Ran `nextlib-gpl/build_ffmpeg_s1.sh` in `/tmp/nlbuild` with NDK 28.2.13676358, `JOBS=2` (first run failed: FFmpeg x86_64 configure could not find yasm; fixed by exporting the NDK toolchain bin to PATH) | PASSED — both ABIs built (libavcodec, libavutil, libswresample, libswscale); normalized configure flags identical to shipped `.so` for arm64-v8a and x86_64; exported-symbol sets identical (153/583/25/32 symbols per lib, 0 diff); LOAD alignment 0x4000; NEEDED libs identical; sizes differ by 160 B or less (shorter build path). AAR was not rebuilt; `libmedia3ext.so` unchanged | sandbox | 2026-12-24 |
 | V-35 | L1 | Clean source archive `fs2.zip`: `review_v3` text source and Gradle text files plus `local-maven/` (AAR/POM files needed to build the APK, added back at user request); `nextlib-gpl/`, `gradle-wrapper.jar`, `Tests/` and build outputs excluded; `unzip -t`, `unzip -l`, content checks, SHA-256 check of `local-maven` AARs against `gradle/verification-metadata.xml` | PASSED — 380 files / 642 entries, about 6.5 MB, no errors; `nextlib-gpl/`, `Tests/`, `src/test/`, `src/androidTest/` and build outputs absent; `local-maven` holds NextLib and AV1 decoder AAR/POM files, AAR SHA-256 values match `gradle/verification-metadata.xml`; key files present. `gradlew` still needs `gradle-wrapper.jar` (not included) or an installed Gradle | sandbox | 2026-12-24 |
 | V-36 | L2 | Silent player report (no audio/video, no logcat error). Code review + `javap` ABI check of NextLib classes against Media3 1.11.1 jars; fixes in `PitchShiftAudioProcessor.queueInput` (passthrough `src` aliased the input buffer after it was consumed; trailing-frame offset used the moved input position) and in `PlayerConnection.videoOpenPending` + `AppNavHost` (video auto-stop fired before navigation to VideoPlayer); tests `:media:audio-dsp`, `:media:player-client`, `:app` | PASSED (L2) — 46 tests, 0 failed, BUILD SUCCESSFUL in 2m 1s (serial workers). NextLib ABI: all 68 referenced Media3 members and the 3+3 abstract renderer methods resolve against Media3 1.11.1 (`shouldBeSkipped` lives in `DecoderOutputBuffer`); no `LinkageError` found statically. L4 device playback NOT RUN | sandbox | 2026-12-24 |
+| V-37 | L2 | `python3 Tests/run-tests.py --source . --module core/model` before adding `gradle-wrapper.jar` | FAILED to start — tree had no wrapper jar (`Unable to access jarfile .../gradle-wrapper.jar`); generated the 9.9.4 wrapper jar and added `gradle/wrapper/gradle-wrapper.jar` | sandbox | 2026-12-25 |
+| V-38 | L2 | `python3 Tests/run-tests.py --source . --module core/model --gradle-arg=--max-workers=1` (NDK 28.2.13676358 auto-installed) | PASSED — binding OK, BUILD SUCCESSFUL, 72 tests, 0 failed, 0 skipped | sandbox | 2026-12-25 |
+| V-39 | L2 | Full 13-module runner, `--max-workers=1` (default 1.5 GiB Gradle daemon) | FAILED environment — daemon disappeared during `:core:database:testDebugUnitTest` (4 GiB RAM pressure); all main modules compiled before the kill. Review defects were confirmed absent from the log | sandbox | 2026-12-25 |
+| V-40 | L2 | Full 13-module runner after H2/M2/tests, `--max-workers=1 -Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8 -Pkotlin.daemon.jvmargs=-Xmx512m` | PASSED — binding OK (source 1.8.3, package 7, 30 build files), BUILD SUCCESSFUL in 2m 46s, **362 tests, 0 failed, 0 skipped**. First run failed 1 new test (`SessionFallbackResetTest` passed a null value to `FakePlayer`'s `ConcurrentHashMap`); fixed and rerun. Compile errors from the R1 edits: none | sandbox | 2026-12-25 |
+| V-41 | L1 | `python3 tools/check_architecture.py` after H2/M2 edits | Architecture OK (24 modules) | sandbox | 2026-12-25 |
 | V-34 | L1 | Release source archive `fs media.zip` (replaces deleted `fs.zip`): `review_v3` source + build files + full `nextlib-gpl/` corresponding-source folder; `unzip -t`, `unzip -l`, required-file check, test-material check | PASSED — 391 files / 656 entries, about 53.4 MB, no errors; no `Tests/`, `src/test/`, `src/androidTest/` or build outputs; gradlew, wrapper jar, settings/build files, version catalog, verification metadata, local-maven AARs, licenses and documents present; NextLib/FFmpeg/libvpx source archives and `build_ffmpeg_s1.sh` included | sandbox | 2026-12-24 |
 
 ## Device-verification list
@@ -62,8 +68,8 @@ large font scale), clearing cache during active transcode.
 
 ## Release blockers
 
-1. L2 is now verified in this session (V-24, V-27), but the toolchain lives in
-   `/tmp` and does not persist; a fresh sandbox needs the same setup.
+1. L2 is verified in this session (V-40, 362 tests); the toolchain lives in
+   `~/toolchain` and a fresh sandbox needs the same setup.
 2. L3/L4 are still NOT RUN (no emulator/device).
 3. L5 release build is NOT RUN (no APK/AAB build per AGENT.md).
 4. RISK-2: bundled license texts not yet diffed against upstream on the
@@ -71,7 +77,7 @@ large font scale), clearing cache during active transcode.
 
 ## Unverified claims register
 
-- L2 compile + JVM tests are verified (V-24, V-27); device/runtime behavior
+- L2 compile + JVM tests are verified (V-40); device/runtime behavior
   (L3/L4) and release packaging (L5) remain unproven.
 - Prior-phase badges V-2..V-6 are corrected by V-15 and must not be cited as
   compile evidence; V-24/V-27 are current compiler/test output.

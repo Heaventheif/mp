@@ -11,7 +11,7 @@ see VERIFICATION.md environment log.
 
 ## TEST — test package
 
-None open: full 13-module run passed (V-27, 343 tests, 0 failed).
+None open: full 13-module run passed (V-40, 362 tests, 0 failed).
 
 ## NATIVE — JNI / NDK
 
@@ -38,8 +38,8 @@ None open: full 13-module run passed (V-27, 343 tests, 0 failed).
 | BUG-13 | track-skip subtitle wipe | `feature/player-video/.../VideoPlayerScreen.kt` | extSubUri callbacks guarded by currentKeyNow == key | M | IMPLEMENTED | Device: skip during slow subtitle parse |
 | BUG-14 | stale EQ double-tap | `feature/player-audio/.../AudioFxScreen.kt` | pointerInput closure reads current enabled/onReset; slider syncs to preset switches; 0 dB at real zeroFraction | M | IMPLEMENTED | Device: drag/double-tap/reset on asymmetric band range |
 | BUG-15 | merge clobber | `feature/player-audio/.../AudioFxDecisions.kt` | enabled/preamp merged three-way | M | IMPLEMENTED | L2 passed (V-27, V-29) |
-| BUG-21 | transcode fallback decoders | `media/player/.../TranscodeForegroundService.kt` | Transformer uses `DefaultDecoderFactory` (MediaCodec only); on devices without MediaCodec AC3/EAC3/DTS/TrueHD the fallback job fails with the same decoder error and wastes a foreground service slot | H | OPEN | Wire an FFmpeg audio decoder where available or fail fast with an honest message |
-| BUG-22 | retry banner stale | `media/player/.../AudioFx.kt` `equalizerInfo()` | After `retryLoad()` succeeds, `processor.fallback` stays "native" until reconfiguration, so the banner stays up | L | OPEN | Add a retrySucceededPendingReconfig state distinct from permanent failure |
+| BUG-21 | transcode fallback decoders | `media/player/.../TranscodeSessionBridge.kt` `startTranscodeFallback` + `TranscodeServiceEnvironment.kt` `hasPlatformAudioDecoder` | Transformer uses `DefaultDecoderFactory` (MediaCodec only); on devices without MediaCodec AC3/EAC3/DTS/TrueHD the fallback job fails with the same decoder error and wastes a foreground service slot | H | JVM VERIFIED (V-40) | Device: play AC3/EAC3/DTS/TrueHD with no platform decoder; expect `audio_decoder_unsupported` message and no foreground service start (DEV-5) |
+| BUG-22 | retry banner stale | `media/player/.../AudioFx.kt` `equalizerInfo()` + `PitchShiftAudioProcessor.clearStaleFallback()` | After `retryLoad()` succeeds, `processor.fallback` stays "native" until reconfiguration, so the banner stays up | L | JVM VERIFIED (V-40) | Device: retry native engine and check the banner clears (a "next track" notice is not yet shown) |
 | BUG-23 | AUDIT-F3 subtitle box/position/border | `feature/player-video/.../OutlineSubtitleView.kt` | RTL box uses getLineLeft/getLineRight; positionFraction uses inked bounds; border strips color spans + round cap | M | IMPLEMENTED | Device: Arabic RTL, WebVTT positioned and colored cues |
 | BUG-24 | AUDIT-F3 audio DSP | `media/audio-dsp/.../PitchShiftAudioProcessor.kt` | Partial PCM frame carried across queueInput (cleared on flush/reset); sonicPitch claimed only after a successful post | H | IMPLEMENTED | L2 compile/suite passed (V-29); L4 audio channel/split-buffer device test |
 | BUG-25 | silent audio/video (no logcat error) | `media/audio-dsp/.../PitchShiftAudioProcessor.kt` `queueInput` | Passthrough returned an empty buffer: `src` was the input buffer itself and its position was moved to limit before `putBounded`; scratch path computed the trailing-frame offset from the already moved input position. Fix: duplicate view for the whole-buffer path, `inStart + fromInput` for trailing bytes (V-36) | H | IMPLEMENTED | L2 passed (V-36); L4 device playback test |
@@ -66,6 +66,7 @@ None open: full 13-module run passed (V-27, 343 tests, 0 failed).
 | DEV-2 | insets | Sheets on API 26-35 range | M | IMPLEMENTED | Device keyboard show/hide matrix |
 | DEV-3 | LoudnessEnhancer | OEM availability | L | IMPLEMENTED | Device toggle on affected hardware |
 | DEV-4 | AUDIT-F3 playback/UI | Audio keep-speed on rebuild, text-renderer error attribution, History progress bars, A-B loop end resume, EQ bypass dim | M | IMPLEMENTED | L2 passed (V-29); device pass for A-B loop and EQ visuals |
+| DEV-5 | transcode fail-fast probe | `ContextTranscodeEnvironment.hasPlatformAudioDecoder` (MediaExtractor + MediaCodecList) must return false on device without the audio decoder and true on supported files | H | JVM VERIFIED (V-40) | Device: AC3/EAC3/DTS/TrueHD file on hardware missing that decoder -> honest message, no service start; supported file still transcodes |
 
 ## DEBT — accepted / deferred
 

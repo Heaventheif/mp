@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.player.core.model.AudioFxPresets
 import app.player.core.model.AudioFxState
 import app.player.core.model.Pitch
 import app.player.core.model.VoicePresets
@@ -62,11 +63,12 @@ internal constructor(
 
     override val flow: Flow<AudioFxState> = ds.data.map { p ->
         val pitch = Pitch.clamp(p[K.pitch] ?: 1f)
+        val rawPreset = p[K.preset] ?: "flat"
         AudioFxState(
-            preset = p[K.preset] ?: "flat",
+            preset = rawPreset.takeIf { it in AudioFxPresets.PRESETS } ?: "flat",
             customBands = p[K.bands]?.split(',')?.mapNotNull { it.toIntOrNull() } ?: emptyList(),
-            bass = p[K.bass] ?: 0,
-            virt = p[K.virt] ?: 0,
+            bass = (p[K.bass] ?: 0).coerceIn(0, 1000),
+            virt = (p[K.virt] ?: 0).coerceIn(0, 1000),
             pitch = pitch,
 
             voicePreset = when {

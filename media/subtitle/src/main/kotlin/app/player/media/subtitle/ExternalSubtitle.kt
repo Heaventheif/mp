@@ -51,12 +51,42 @@ object ExternalSubtitle {
     }
 
     private fun clean(s: String): String =
-        stripTags(s)
-            .replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")
+        decodeEntities(stripTags(s))
+            .lines().joinToString("\n") { it.trim() }.trim()
+
+    private val NUMERIC_ENTITY = Regex("&#(x?[0-9a-fA-F]+);")
+
+    private fun decodeEntities(s: String): String {
+        var out = s
+            .replace("&nbsp;", " ").replace("&#160;", " ")
+            .replace("&lt;", "<").replace("&gt;", ">")
             .replace("&quot;", "\"").replace("&apos;", "'")
             .replace("&#39;", "'").replace("&#34;", "\"")
-            .replace("&amp;", "&")
-            .lines().joinToString("\n") { it.trim() }.trim()
+            .replace("&mdash;", "\u2014").replace("&ndash;", "\u2013")
+            .replace("&hellip;", "\u2026")
+            .replace("&lrm;", "\u200E").replace("&rlm;", "\u200F")
+        if (out.contains("&#")) {
+            out = NUMERIC_ENTITY.replace(out) { m ->
+                val raw = m.groupValues[1]
+                val code = if (raw.startsWith("x", ignoreCase = true)) {
+                    raw.substring(1).toIntOrNull(16)
+                } else raw.toIntOrNull()
+                if (code != null && code in 1..0x10FFFF && code !in 0xD800..0xDFFF) {
+                    String(Character.toChars(code))
+                } else m.value
+            }
+        }
+        return out.replace("&amp;", "&")
+    }
+
+    // ASS inline formatting that maps to the renderer's <i>/<b>/<u> tags.
+    private fun assInlineToTags(s: String): String = s
+        .replace("{\\i1}", "<i>", ignoreCase = true)
+        .replace("{\\i0}", "</i>", ignoreCase = true)
+        .replace("{\\b1}", "<b>", ignoreCase = true)
+        .replace("{\\b0}", "</b>", ignoreCase = true)
+        .replace("{\\u1}", "<u>", ignoreCase = true)
+        .replace("{\\u0}", "</u>", ignoreCase = true)
 
     /** Strips all tags/overrides EXCEPT <i>/<b>/<u> (any case) and {\anN}. */
     private fun stripTags(s: String): String {
@@ -119,7 +149,7 @@ object ExternalSubtitle {
                 if (parts.size < fields || iStart < 0 || iEnd < 0 || iText < 0) continue
                 val s = assTime(parts[iStart]) ?: continue
                 val e = assTime(parts[iEnd]) ?: continue
-                val body = clean(parts[iText].replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " "))
+                val body = clean(assInlineToTags(parts[iText]).replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " "))
                 if (body.isNotEmpty() && e > s) out.add(Entry(s, e, body))
             }
         }

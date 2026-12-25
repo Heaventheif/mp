@@ -203,6 +203,18 @@ internal class PlayerQueueController(
                     .Single(entity.type, entity.displayName).encode()
             )
         } else {
+            // Never mix audio and video in one queue: the active player screen
+            // would no longer match the next item.
+            val currentType = c.currentMediaItem?.mediaMetadata?.extras
+                ?.getInt(EXTRA_MEDIA_TYPE)
+            if (currentType != null && currentType != entity.type.code) {
+                playItems(
+                    listOf(entity), 0,
+                    app.player.core.model.PlaybackQueueContext
+                        .Single(entity.type, entity.displayName).encode()
+                )
+                return
+            }
             val item = entity.toMediaItem().let { mapped ->
                 if (entity.type == MediaType.VIDEO) {
                     resolveVideoDelays(listOf(entity))[entity.key]

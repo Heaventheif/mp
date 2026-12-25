@@ -113,15 +113,12 @@ internal class VideoOutputTracker {
             is SurfaceRef -> t.surface.get()?.let { s ->
                 if (s.isValid) newPlayer.setVideoSurface(s)
             }
-            is SurfaceViewRef -> t.view.get()?.let { sv ->
-                if (sv.holder.surface?.isValid == true) newPlayer.setVideoSurfaceView(sv)
-            }
-            is SurfaceHolderRef -> t.holder.get()?.let { h ->
-                if (h.surface?.isValid == true) newPlayer.setVideoSurfaceHolder(h)
-            }
-            is TextureViewRef -> t.view.get()?.let { tv ->
-                if (tv.isAvailable) newPlayer.setVideoTextureView(tv)
-            }
+            // View/holder/texture targets are re-attached even when the surface
+            // is momentarily invalid: Media3 registers the holder/texture
+            // listener and receives the surface once it becomes valid again.
+            is SurfaceViewRef -> t.view.get()?.let { sv -> newPlayer.setVideoSurfaceView(sv) }
+            is SurfaceHolderRef -> t.holder.get()?.let { h -> newPlayer.setVideoSurfaceHolder(h) }
+            is TextureViewRef -> t.view.get()?.let { tv -> newPlayer.setVideoTextureView(tv) }
         }
     }
 }

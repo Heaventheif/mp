@@ -16,6 +16,7 @@ import app.player.playback.client.PlayerConnection
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 internal fun SubtitleOverlaySync(
@@ -85,9 +86,8 @@ internal fun SubtitleOverlaySync(
             var last: String? = "\u0000"
             while (true) {
 
-                val text = conn.externalSubtitleTextAt(
-                    controllerBridge.currentPositionMs() - subDelayUs / 1000
-                )
+                val posAdjusted = controllerBridge.currentPositionMs() - subDelayUs / 1000
+                val text = conn.externalSubtitleTextAt(posAdjusted)
                 if (text != last) {
                     last = text
                     hasCues.value = text != null
@@ -98,7 +98,17 @@ internal fun SubtitleOverlaySync(
                     subtitleViewRef.value?.setCues(cues)
                 }
                 if (controllerBridge.isPlayingNow()) {
-                    delay(100)
+                    // Sleep until the next cue start/end transition instead of
+                    // polling every 100 ms; position/state flows wake us early
+                    // on seek, pause, delay or speed changes.
+                    val next = conn.externalSubtitleNextBoundaryMs(posAdjusted)
+                    val speed = conn.speed.value.takeIf { it > 0f } ?: 1f
+                    val waitMs = if (next != null) {
+                        ((next - posAdjusted) / speed).toLong().coerceIn(10L, 400L)
+                    } else {
+                        400L
+                    }
+                    withTimeoutOrNull(waitMs) { wake.receive() }
                 } else {
 
                     wake.receive()

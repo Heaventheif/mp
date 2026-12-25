@@ -44,5 +44,13 @@ internal fun VideoSubtitleUiState.withTrackPicked(track: String): VideoSubtitleU
 internal fun VideoSubtitleUiState.withSubAttached(): VideoSubtitleUiState =
     copy(subEnabled = true, subTrack = null)
 
-internal fun VideoSubtitleUiState.withStyleSavedForVideo(style: SubtitleStyle): VideoSubtitleUiState =
-    copy(subSize = style.sizeFraction, subColor = style.textColor)
+internal fun VideoSubtitleUiState.withStyleSavedForVideo(
+    style: SubtitleStyle,
+    base: SubtitleStyle = SubtitleStyle()
+): VideoSubtitleUiState =
+    copy(
+        // Only persist fields the user actually changed; editing outline or
+        // background opacity must not freeze global size/color for this video.
+        subSize = if (style.sizeFraction != base.sizeFraction) style.sizeFraction else subSize,
+        subColor = if (style.textColor != base.textColor) style.textColor else subColor
+    )

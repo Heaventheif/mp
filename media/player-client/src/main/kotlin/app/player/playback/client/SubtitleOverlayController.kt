@@ -160,6 +160,20 @@ internal class SubtitleOverlayController(
     fun activeExternalTextAt(posMs: Long): String? =
         _externalSubs.value?.let { ExternalSubtitle.activeAt(it, posMs) }
 
+    /** Next cue start/end transition after [posMs], used to sleep until the change. */
+    fun nextExternalBoundaryMs(posMs: Long): Long? {
+        val list = _externalSubs.value ?: return null
+        var next: Long? = null
+        for (e in list) {
+            if (e.startMs > posMs) {
+                if (next == null || e.startMs < next) next = e.startMs
+            } else if (e.endMs > posMs) {
+                if (next == null || e.endMs < next) next = e.endMs
+            }
+        }
+        return next
+    }
+
     private suspend fun sendDelayToService(us: Long) {
 
         val c = controllerNow() ?: awaitController() ?: return

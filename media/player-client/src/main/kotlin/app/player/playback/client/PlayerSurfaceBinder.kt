@@ -38,6 +38,8 @@ class PlayerSurfaceBinder internal constructor(
         synchronized(this) {
             surfaces.forEach { v -> if (v.player === c) v.player = null }
             runCatching { c.removeListener(cueObserver) }
+            // Never leave stale subtitle text frozen across a controller reconnect.
+            _cues.value = emptyList()
 
         }
     }

@@ -1,6 +1,7 @@
 package app.player.service
 
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -37,6 +38,33 @@ class ContextTranscodeEnvironment(private val context: Context) : TranscodeEnvir
         }
         return kotlinx.coroutines.withTimeoutOrNull(10_000L) { probe.await() }
             ?: androidx.media3.common.C.TIME_UNSET.also { probe.cancel() }
+    }
+
+    // MediaCodecList/MediaExtractor block: probe on the IO scope and bound the wait.
+    override suspend fun hasPlatformAudioDecoder(sourceUri: Uri): Boolean {
+        val probe = probeScope.async {
+            val extractor = android.media.MediaExtractor()
+            try {
+                extractor.setDataSource(appContext, sourceUri, null)
+                val codecs = android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS)
+                var sawAudio = false
+                for (i in 0 until extractor.trackCount) {
+                    val format = extractor.getTrackFormat(i)
+                    val mime = format.getString(android.media.MediaFormat.KEY_MIME) ?: continue
+                    if (!mime.startsWith("audio/")) continue
+                    sawAudio = true
+                    if (codecs.findDecoderForFormat(format) != null) return@async true
+                }
+                !sawAudio
+            } catch (e: Exception) {
+                // An unreadable probe must not block the normal fallback path.
+                true
+            } finally {
+                runCatching { extractor.release() }
+            }
+        }
+        return withTimeoutOrNull(10_000L) { probe.await() }
+            ?: true.also { probe.cancel() }
     }
 
     override fun startTranscodeService(sourceUri: Uri, displayName: String) {

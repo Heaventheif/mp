@@ -104,6 +104,7 @@ class SmartMediaPlayerManager(
     fun clearSessionFallbacks() {
         fallbackCoordinator.clearAttemptHistory()
         recoverer.clearRecoveryGuards()
+        recoverer.clearTrackTypeDisables()
     }
 
     fun snapshotFallbacks(): FallbackBookkeeping = fallbackCoordinator.snapshotFallbacks()

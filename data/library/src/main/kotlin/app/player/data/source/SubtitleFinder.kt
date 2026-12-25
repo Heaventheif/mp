@@ -156,16 +156,11 @@ class SubtitleFinder(
         val candidates = mutableListOf<Pair<Uri, String>>()
         suspendCatching {
             if (Build.VERSION.SDK_INT >= 29) {
-
-                val selection: String
-                val args: Array<String>
-                if (folderPath.isBlank()) {
-                    selection = "${MediaStore.MediaColumns.RELATIVE_PATH} IN ('', '/')"
-                    args = emptyArray()
-                } else {
-                    selection = "${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
-                    args = arrayOf("$folderPath/")
-                }
+                // Include the common Subs/Subtitles sibling folders in the same query.
+                val dirs = folderPathsWithSubdirs(folderPath)
+                val placeholders = dirs.joinToString(",") { "?" }
+                val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} IN ($placeholders)"
+                val args = dirs.map { if (it.isEmpty()) "/" else "$it/" }.toTypedArray()
                 context.contentResolver.query(
                     collection,
                     arrayOf(
@@ -184,7 +179,9 @@ class SubtitleFinder(
                     }
                 }
             } else {
-                queryByDataFolder(collection, folderPath, candidates)
+                for (dir in folderPathsWithSubdirs(folderPath)) {
+                    queryByDataFolder(collection, dir, candidates)
+                }
             }
         }
         return pickBest(displayName, candidates, preferredLanguage)
@@ -200,8 +197,22 @@ class SubtitleFinder(
 
         val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
         val candidates = mutableListOf<Pair<Uri, String>>()
-        suspendCatching { queryByDataFolder(collection, folderPath, candidates) }
+        suspendCatching {
+            for (dir in folderPathsWithSubdirs(folderPath)) {
+                queryByDataFolder(collection, dir, candidates)
+            }
+        }
         return pickBest(displayName, candidates, preferredLanguage)
+    }
+
+    private fun folderPathsWithSubdirs(folderPath: String): List<String> {
+        val base = folderPath.trimEnd('/')
+        val list = ArrayList<String>()
+        list.add(base)
+        for (sub in SUBTITLE_SUBDIRS.distinctBy { it.lowercase() }) {
+            list.add(if (base.isEmpty()) sub else "$base/$sub")
+        }
+        return list
     }
 
     private fun queryByDataFolder(
@@ -247,6 +258,50 @@ class SubtitleFinder(
         preferredLanguage: String
     ): Match? {
         val children = mutableListOf<Pair<Uri, String>>()
+        val subdirDocs = mutableListOf<String>()
+        suspendCatching {
+            val childrenUri =
+                DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+            context.contentResolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ),
+                null, null, null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(1) ?: continue
+                    val docId = c.getString(0) ?: continue
+                    val mime = if (c.columnCount > 2) c.getString(2) else null
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR &&
+                        SUBTITLE_SUBDIRS.any { it.equals(name, ignoreCase = true) }
+                    ) {
+                        subdirDocs.add(docId)
+                        continue
+                    }
+                    children.add(
+                        DocumentsContract.buildDocumentUriUsingTree(treeUri, docId) to name
+                    )
+                }
+            }
+        }
+        pickBest(displayName, children, preferredLanguage)?.let { return it }
+        // No match in the video folder: check Subs/ and Subtitles/ subfolders.
+        for (subDocId in subdirDocs) {
+            pickBestInChildren(treeUri, subDocId, displayName, preferredLanguage)?.let { return it }
+        }
+        return null
+    }
+
+    private fun pickBestInChildren(
+        treeUri: Uri,
+        parentDocId: String,
+        displayName: String,
+        preferredLanguage: String
+    ): Match? {
+        val children = mutableListOf<Pair<Uri, String>>()
         suspendCatching {
             val childrenUri =
                 DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
@@ -260,10 +315,9 @@ class SubtitleFinder(
             )?.use { c ->
                 while (c.moveToNext()) {
                     val name = c.getString(1) ?: continue
+                    val docId = c.getString(0) ?: continue
                     children.add(
-                        DocumentsContract.buildDocumentUriUsingTree(
-                            treeUri, c.getString(0)
-                        ) to name
+                        DocumentsContract.buildDocumentUriUsingTree(treeUri, docId) to name
                     )
                 }
             }

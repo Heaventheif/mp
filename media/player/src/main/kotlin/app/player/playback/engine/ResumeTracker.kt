@@ -223,8 +223,10 @@ class ResumeTracker(
                     }
                 }
             } else {
-
+                // Cross-item seek: refresh the cached duration instead of keeping
+                // the previous item's value, which may be stale.
                 lastPos = oldPosition.positionMs
+                lastDur = player.duration.takeIf { it > 0L } ?: lastDur
             }
         }
     }

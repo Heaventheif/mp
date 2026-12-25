@@ -280,6 +280,9 @@ class TranscodeForegroundService : Service() {
             if (st is TranscodeState.Running && st.sourceUri == uri) {
                 updateState(attemptId, TranscodeState.Failed(uri, failureReason))
             }
+            // A user-initiated cancel must not leave the source marked as
+            // attempted, so the file can be retried later in the same session.
+            if (failureReason == "cancelled") repo.clearAttempt(uri)
         }
     }
 

@@ -10,6 +10,8 @@ import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristic
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
@@ -117,10 +119,12 @@ class OutlineSubtitleView(context: Context) : View(context) {
             val (builder, an) = styledTextFor(text)
 
             val align = alignmentFor(cue, an)
+            val direction = textDirectionFor(builder)
 
             val textLayout = StaticLayout.Builder
                 .obtain(builder, 0, builder.length, textPaint, widthPx)
                 .setAlignment(align)
+                .setTextDirection(direction)
                 .setLineSpacing(0f, 1f)
                 .build()
             val borderLayout = if (outlineWidthPx > 0f) {
@@ -131,6 +135,7 @@ class OutlineSubtitleView(context: Context) : View(context) {
                 StaticLayout.Builder
                     .obtain(borderText, 0, borderText.length, borderPaint, widthPx)
                     .setAlignment(align)
+                    .setTextDirection(direction)
                     .setLineSpacing(0f, 1f)
                     .build()
             } else null
@@ -261,6 +266,21 @@ class OutlineSubtitleView(context: Context) : View(context) {
         "i" -> StyleSpan(Typeface.ITALIC)
         "b" -> StyleSpan(Typeface.BOLD)
         else -> UnderlineSpan()
+    }
+
+    private fun textDirectionFor(text: CharSequence): TextDirectionHeuristic =
+        if (containsRtl(text)) TextDirectionHeuristics.ANYRTL_LTR
+        else TextDirectionHeuristics.LTR
+
+    private fun containsRtl(text: CharSequence): Boolean {
+        for (i in 0 until text.length) {
+            val c = text[i]
+            if (c in '\u0590'..'\u05FF' || c in '\u0600'..'\u06FF' ||
+                c in '\u08A0'..'\u08FF' || c in '\uFB1D'..'\uFDFF' ||
+                c in '\uFE70'..'\uFEFF'
+            ) return true
+        }
+        return false
     }
 
     private fun alignmentFor(cue: SubtitleCue, an: AnPlacement?): Layout.Alignment =
@@ -407,16 +427,16 @@ class OutlineSubtitleView(context: Context) : View(context) {
             val (textLayout, borderLayout) = block
             val left = block.left ?: (cx - textLayout.width / 2f)
             val top = block.top ?: drawY
+            val pad = textLayout.height * 0.18f
             if (bgAlpha > 0) {
                 // M1: box the real line bounds of every line (getLineLeft /
                 // getLineRight), which follow RTL and per-line alignment.
                 val (inkLeft, inkRight) = inkBounds(textLayout)
-                val pad = textLayout.height * 0.18f
                 textBlockRect.set(
                     left + inkLeft - pad,
-                    top - pad * 0.5f,
+                    top - pad,
                     left + inkRight + pad,
-                    top + textLayout.height + pad * 0.5f
+                    top + textLayout.height + pad
                 )
                 canvas.drawRoundRect(textBlockRect, pad * 0.6f, pad * 0.6f, backgroundPaint)
             }
@@ -433,7 +453,7 @@ class OutlineSubtitleView(context: Context) : View(context) {
             bounds.add(
                 SubtitleBlockBounds(top, top + textLayout.height, anchored = block.top != null)
             )
-            if (block.top == null) drawY += textLayout.height
+            if (block.top == null) drawY += textLayout.height + if (bgAlpha > 0) pad * 2f else 0f
         }
         val band = subtitleHitBand(bounds)
         textTopPx = band?.first ?: -1

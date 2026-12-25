@@ -1,11 +1,23 @@
 # fs_media — Report
 
-Current phase: **AUDIT-F3 follow-up, L2 verified**.
+Current phase: **Deep review follow-up, L2 VERIFIED**.
 Phase revision: source `1.8.3`, test package `7` (build-file hashes unchanged).
 No APK build performed (per AGENT.md).
 
 ## What is true now
 
+- R1 deep-review fixes (H1-H7, M1-M16, L1-L11) compile; full test package
+  passes: binding OK (source 1.8.3, package 7, 30 build files), **362 tests,
+  0 failed, 0 skipped**, BUILD SUCCESSFUL in 2m 46s (V-40). No compile errors
+  in the changed modules.
+- H2/BUG-21 is finished as a fail-fast path: `hasPlatformAudioDecoder` probes
+  audio tracks on the IO scope and `TranscodeSessionBridge` fails with
+  `audio_decoder_unsupported` + playWithoutAudio before starting the service
+  (V-40; device probe check DEV-5). M2 is finished with one atomic
+  voice+pitch snapshot and `setVoiceAndPitch` (V-40).
+- Regression tests added for H1, H2, H3, H4, M13, M15, BUG-25, M2 and M5
+  inside `Tests/` (V-40). `gradle/wrapper/gradle-wrapper.jar` added so the
+  wrapper starts.
 - Five remaining review defects are fixed: mojibake Arabic strings in settings
   and player-audio, OutlineSubtitleView `ignoreEmbeddedStyling` forward cursor,
   ExternalSubtitle weak-keyed index cache, SeekFallbackPlayer clearing the old
@@ -38,16 +50,17 @@ No APK build performed (per AGENT.md).
 
 - L3/L4 runtime and device behavior are NOT RUN (no emulator/device); L5
   release build is NOT RUN (not authorized under AGENT.md).
-- The toolchain was installed under `/tmp/toolchain` for this session and does
-  not persist; a fresh sandbox must install JDK/Android SDK again to rerun L2.
+- The toolchain lives under `~/toolchain` (chat home, not the source tree); a
+  fresh sandbox must install JDK/Android SDK again to rerun L2 (V-37..V-40).
+  Full suite needs the reduced JVM memory flags recorded in VERIFICATION.md.
 - Device-pending items remain: EQ slider semantics (RISK-5), focusable player
   Box interaction (RISK-6), responsive chrome layouts (RISK-7), RTL/insets/
   LoudnessEnhancer (DEV-1..DEV-3), pitch soak (RISK-3), SAF flow (BUG-11),
   AUDIT-F3 visuals/loop (BUG-23, BUG-24, DEV-4).
-- Open audit items: BUG-21 (transcode fallback decoder), BUG-22 (retry banner),
-  RISK-9 (NextLib 0.8.4 vs Media3 1.11.1 ABI), RISK-10 (source package is ready,
-  but the release host URL is not published/confirmed). P2/P3 UI and feature
-  items from the audit are not started.
+- Open/dev-only audit items: DEV-5 (decoder probe on real hardware), BUG-21
+  and BUG-22 device checks, RISK-9 (NextLib 0.8.4 vs Media3 1.11.1 ABI),
+  RISK-10 (source package is ready, but the release host URL is not published/
+  confirmed). P2/P3 UI and feature items from the audit are not started.
 
 ## Work-unit table
 
@@ -65,6 +78,9 @@ No APK build performed (per AGENT.md).
 | F1 | Five remaining review defects (strings, subtitle render, weak cache, video transfer, externalPlay gating) | L2 VERIFIED (compiled; suite passed) |
 | F2 | Compile blockers found by Gradle + test-package fixes; package 7 | L2 VERIFIED (343 tests passed) |
 | F3 | AUDIT-F3 P0/P1 bug fixes + selected low items + 4 new regression cases | L2 VERIFIED (347 tests passed, V-29) |
+| V-36 | Silent-player follow-up (BUG-25, BUG-26) | L2 VERIFIED (46 tests, V-36) |
+| R1 | Deep-review fixes H1-H7, M1-M16, L1-L11 | L2 VERIFIED (compiled; V-40) |
+| R2 | H2 fail-fast decoder probe, M2 atomic voice+pitch, missing regression tests (H1-H4, M13, M15, BUG-25, M2, M5) | L2 VERIFIED (362 tests, V-40) |
 
 ## Top blockers
 

@@ -563,7 +563,9 @@ class PlayerConnection(
             if (g.type != C.TRACK_TYPE_TEXT) continue
             for (i in 0 until g.length) {
                 val f = g.getTrackFormat(i)
-                if (subtitleTrackKey(f.language, f.label) == key) {
+                if (subtitleTrackKey(f.language, f.label, i) == key ||
+                    subtitleTrackKey(f.language, f.label) == key
+                ) {
                     selectSubtitleTrack(c.currentTracks.groups.indexOf(g), i)
                     return true
                 }
@@ -574,6 +576,9 @@ class PlayerConnection(
 
     fun externalSubtitleTextAt(posMs: Long): String? =
         subtitles.activeExternalTextAt(posMs)
+
+    fun externalSubtitleNextBoundaryMs(posMs: Long): Long? =
+        subtitles.nextExternalBoundaryMs(posMs)
 
     fun mediaSnapshot(): app.player.core.model.PlayerMediaSnapshot? {
         val c = controller ?: return null

@@ -57,7 +57,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         val swDp = resources.configuration.smallestScreenWidthDp
-        if (savedInstanceState == null && swDp < 600) {
+        // Skip the portrait lock for external video launches so the player does
+        // not flash portrait then rotate to landscape.
+        val launchingExternalVideo = intent?.action == Intent.ACTION_VIEW &&
+            intent.type?.startsWith("video/") == true
+        if (savedInstanceState == null && swDp < 600 && !launchingExternalVideo) {
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
         }
 

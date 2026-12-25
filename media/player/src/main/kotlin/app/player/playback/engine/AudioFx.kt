@@ -106,7 +106,13 @@ class AudioFx(
             ?.extras?.getInt(EXTRA_MEDIA_TYPE) == 1
 
         // Master bypass: voice params and every audio effect are disabled when off.
-        player.pitchProcessor.setVoiceParams(if (isVideo || !s.enabled) null else s.voiceParams())
+        val voice = if (isVideo || !s.enabled) null else s.voiceParams()
+        // Push the matching pitch in the same step so voice and pitch stay paired.
+        if (isVideo) {
+            player.pitchProcessor.setVoiceParams(voice)
+        } else {
+            player.pitchProcessor.setVoiceAndPitch(voice, s.effectivePitch)
+        }
 
         eq?.let { e ->
             suspendCatching {
@@ -165,6 +171,7 @@ class AudioFx(
     }
 
     fun equalizerInfo(): Bundle {
+        player.pitchProcessor.clearStaleFallback()
         // Report the real fallback state even before the processor has
         // configured: without the native library the Sonic fallback is certain.
         val voiceFallback = resolvedVoiceFallback(

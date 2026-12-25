@@ -14,11 +14,11 @@ class PitchShiftAudioProcessor(
     private val log: AppLogger = app.player.core.log.NoopAppLogger
 ) : BaseAudioProcessor() {
 
-    @Volatile
-    private var targetPitch = 1f
+    private data class VoicePitch(val voice: VoiceParams?, val pitch: Float)
 
-    @Volatile
-    private var voiceParams: VoiceParams? = null
+    // Voice parameters and pitch live in one snapshot so a preset change takes
+    // effect atomically on the playback thread (M2).
+    private val voicePitch = java.util.concurrent.atomic.AtomicReference(VoicePitch(null, 1f))
 
     @Volatile
     private var fallbackReason: String? = null
@@ -46,16 +46,30 @@ class PitchShiftAudioProcessor(
     val fallback: String?
         get() = fallbackReason
 
+    /** Clears a stale "native" fallback after a successful runtime reload. */
+    fun clearStaleFallback() {
+        if (fallbackReason == "native" && PitchShiftNative.available) fallbackReason = null
+    }
+
     @Volatile
     internal var onPitchOwnerChanged: ((nativeOwnsPitch: Boolean) -> Unit)? = null
 
     fun setPitch(pitch: Float) {
-        targetPitch = if (pitch.isFinite() && pitch > 0f) pitch else 1f
+        val clean = sanitizePitch(pitch)
+        voicePitch.updateAndGet { it.copy(pitch = clean) }
     }
 
     fun setVoiceParams(params: VoiceParams?) {
-        voiceParams = params
+        voicePitch.updateAndGet { it.copy(voice = params) }
     }
+
+    /** Applies a voice preset and its pitch in one write (see M2). */
+    fun setVoiceAndPitch(params: VoiceParams?, pitch: Float) {
+        voicePitch.set(VoicePitch(params, sanitizePitch(pitch)))
+    }
+
+    private fun sanitizePitch(pitch: Float): Float =
+        if (pitch.isFinite() && pitch > 0f) pitch else 1f
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (rejectsFormat(
@@ -77,7 +91,7 @@ class PitchShiftAudioProcessor(
             handleRate != inputAudioFormat.sampleRate
         ) {
             destroyHandle()
-            val newHandle = PitchShiftNative.nativeCreate(inputAudioFormat.channelCount, inputAudioFormat.sampleRate)
+            val newHandle = nativeOps.create(inputAudioFormat.channelCount, inputAudioFormat.sampleRate)
             if (newHandle == 0L) {
 
                 fallbackReason = "native"
@@ -139,7 +153,7 @@ class PitchShiftAudioProcessor(
         // to the input of this one; JNI needs one contiguous direct buffer.
         val src: ByteBuffer
         val startPos: Int
-        if (oldCarry == 0 && trailing == 0) {
+        if (oldCarry == 0 && trailing == 0 && inputBuffer.isDirect && (inStart and 1) == 0) {
             // Use a view, not inputBuffer itself: consuming inputBuffer below
             // must not hide these samples from putBounded().
             startPos = inStart
@@ -172,19 +186,20 @@ class PitchShiftAudioProcessor(
         // The sink requires every input byte to be consumed, even bytes parked in carry.
         inputBuffer.position(inputBuffer.limit())
 
-        val pitch = targetPitch
-        val voice = voiceParams
+        val snapshot = voicePitch.get()
+        val pitch = snapshot.pitch
+        val voice = snapshot.voice
         val wantShift = handle != 0L && shouldShift(pitch, voice != null)
 
         if (!wantShift) {
 
             val tailFrames = if (shifting) sanitizeTailFrames(
-                PitchShiftNative.nativeFlushFrames(handle), handleRate
+                nativeOps.flushFrames(handle), handleRate
             ) else 0
             val tailBytes = tailFrames * bytesPerFrame
             val out = replaceOutputBuffer(tailBytes + usedBytes)
             var wroteTail = 0
-            if (tailBytes > 0 && PitchShiftNative.nativeFlush(handle, out, 0, tailFrames)) {
+            if (tailBytes > 0 && nativeOps.flush(handle, out, 0, tailFrames)) {
                 wroteTail = tailBytes
             }
             shifting = false
@@ -195,7 +210,7 @@ class PitchShiftAudioProcessor(
         }
 
         if (!shifting) {
-            PitchShiftNative.nativeReset(handle)
+            nativeOps.reset(handle)
             shifting = true
         }
 
@@ -204,12 +219,12 @@ class PitchShiftAudioProcessor(
             appliedVoice = voice
         }
         if (pitch != appliedPitch) {
-            PitchShiftNative.nativeSetPitch(handle, pitch)
+            nativeOps.setPitch(handle, pitch)
             appliedPitch = pitch
         }
 
         val out = replaceOutputBuffer(usedBytes)
-        val ok = PitchShiftNative.nativeProcess(handle, src, startPos, out, 0, frames)
+        val ok = nativeOps.process(handle, src, startPos, out, 0, frames)
         if (ok) {
             out.position(usedBytes)
         } else {
@@ -230,6 +245,8 @@ class PitchShiftAudioProcessor(
     }
 
     override fun onQueueEndOfStream() {
+        // Drop any parked partial frame: the next stream must not inherit stale bytes.
+        carrySize = 0
         if (!shifting || handle == 0L) return
 
         val pending: ByteArray? = if (hasPendingOutput()) {
@@ -237,7 +254,7 @@ class PitchShiftAudioProcessor(
             ByteArray(p.remaining()).also { p.get(it) }
         } else null
 
-        val tailFrames = sanitizeTailFrames(PitchShiftNative.nativeFlushFrames(handle), handleRate)
+        val tailFrames = sanitizeTailFrames(nativeOps.flushFrames(handle), handleRate)
         val tailBytes = tailFrames * bytesPerFrame
         val pendingBytes = pending?.size ?: 0
         val out = replaceOutputBuffer(pendingBytes + tailBytes)
@@ -253,7 +270,7 @@ class PitchShiftAudioProcessor(
             if (n > 0) out.put(pending, 0, n)
         }
 
-        val ok = tailBytes > 0 && PitchShiftNative.nativeFlush(handle, out, pendingBytes, tailFrames)
+        val ok = tailBytes > 0 && nativeOps.flush(handle, out, pendingBytes, tailFrames)
         out.position(pendingBytes + if (ok) tailBytes else 0)
         out.flip()
         shifting = false
@@ -262,7 +279,7 @@ class PitchShiftAudioProcessor(
     override fun onFlush() {
         shifting = false
         carrySize = 0
-        if (handle != 0L) PitchShiftNative.nativeReset(handle)
+        if (handle != 0L) nativeOps.reset(handle)
     }
 
     override fun onReset() {
@@ -273,7 +290,7 @@ class PitchShiftAudioProcessor(
     }
 
     private fun destroyHandle() {
-        if (handle != 0L) PitchShiftNative.nativeDestroy(handle)
+        if (handle != 0L) nativeOps.destroy(handle)
         handle = 0L
         carrySize = 0
         bytesPerFrame = 0
@@ -285,7 +302,7 @@ class PitchShiftAudioProcessor(
 
     private fun pushVoice(handle: Long, voice: VoiceParams?) {
         if (voice == null) {
-            PitchShiftNative.nativeSetVoice(handle, 0f, 0f, 0f, FloatArray(0))
+            nativeOps.setVoice(handle, 0f, 0f, 0f, FloatArray(0))
             return
         }
         val eq = FloatArray(voice.bands.size * 4)
@@ -296,7 +313,7 @@ class PitchShiftAudioProcessor(
             eq[base + 2] = band.q
             eq[base + 3] = band.type.toFloat()
         }
-        PitchShiftNative.nativeSetVoice(
+        nativeOps.setVoice(
             handle, voice.formantSemitones, voice.tonalityHz, voice.gainDb, eq
         )
     }
@@ -314,7 +331,35 @@ class PitchShiftAudioProcessor(
         }
     }
 
+    internal interface PitchNativeOps {
+        fun create(channels: Int, sampleRate: Int): Long
+        fun destroy(handle: Long)
+        fun setPitch(handle: Long, pitch: Float)
+        fun setVoice(handle: Long, formantSemitones: Float, tonalityHz: Float, gainDb: Float, eq: FloatArray)
+        fun reset(handle: Long)
+        fun flushFrames(handle: Long): Int
+        fun process(handle: Long, input: ByteBuffer, inOffset: Int, output: ByteBuffer, outOffset: Int, frames: Int): Boolean
+        fun flush(handle: Long, output: ByteBuffer, outOffset: Int, frames: Int): Boolean
+    }
+
+    private object DefaultPitchNativeOps : PitchNativeOps {
+        override fun create(channels: Int, sampleRate: Int) =
+            PitchShiftNative.nativeCreate(channels, sampleRate)
+        override fun destroy(handle: Long) = PitchShiftNative.nativeDestroy(handle)
+        override fun setPitch(handle: Long, pitch: Float) = PitchShiftNative.nativeSetPitch(handle, pitch)
+        override fun setVoice(handle: Long, formantSemitones: Float, tonalityHz: Float, gainDb: Float, eq: FloatArray) =
+            PitchShiftNative.nativeSetVoice(handle, formantSemitones, tonalityHz, gainDb, eq)
+        override fun reset(handle: Long) = PitchShiftNative.nativeReset(handle)
+        override fun flushFrames(handle: Long) = PitchShiftNative.nativeFlushFrames(handle)
+        override fun process(handle: Long, input: ByteBuffer, inOffset: Int, output: ByteBuffer, outOffset: Int, frames: Int) =
+            PitchShiftNative.nativeProcess(handle, input, inOffset, output, outOffset, frames)
+        override fun flush(handle: Long, output: ByteBuffer, outOffset: Int, frames: Int) =
+            PitchShiftNative.nativeFlush(handle, output, outOffset, frames)
+    }
+
     companion object {
+
+        internal var nativeOps: PitchNativeOps = DefaultPitchNativeOps
 
         internal fun shouldShift(pitch: Float, hasVoice: Boolean): Boolean =
             hasVoice || kotlin.math.abs(pitch - 1f) > 0.001f

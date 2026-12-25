@@ -32,17 +32,19 @@ public:
                 std::max(1, static_cast<int>(sampleRate * 0.02)),
                 true);
 
-        for (int c = 0; c < channels; ++c) {
-            planarIn_.emplace_back(kChunkFrames, 0.f);
-            planarOut_.emplace_back(kChunkFrames, 0.f);
-        }
-        inPtr_.resize(channels);
-        outPtr_.resize(channels);
+        // Deterministic formant policy: a fresh handle must match the state a
+        // handle has after setVoice(null) was pushed (formant compensation on).
+        stretch_.setFormantSemitones(0.f, true);
 
         int maxFlush = std::max(kChunkFrames, stretch_.inputLatency() + stretch_.outputLatency());
         for (int c = 0; c < channels; ++c) {
-            planarOut_[c].reserve(static_cast<size_t>(maxFlush));
+            planarIn_.emplace_back(kChunkFrames, 0.f);
+            // Sized (not just reserved) up front so flush() never allocates on
+            // the real-time audio thread, even at 192 kHz.
+            planarOut_.emplace_back(static_cast<size_t>(maxFlush), 0.f);
         }
+        inPtr_.resize(channels);
+        outPtr_.resize(channels);
 
         bandStates_.assign(static_cast<size_t>(kMaxBands) * channels, BiquadState{});
         bandActive_.fill(false);

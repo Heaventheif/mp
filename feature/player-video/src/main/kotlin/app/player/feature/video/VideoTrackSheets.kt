@@ -143,7 +143,7 @@ fun SubtitleTrackSheet(
     }
 
     fun selectTrack(group: MediaTrackGroup, track: MediaTrackInfo) {
-        onEmbeddedPicked(subtitleTrackKey(track.language, track.label))
+        onEmbeddedPicked(subtitleTrackKey(track.language, track.label, track.id))
         onEnabledChanged(true)
         conn.clearExternalSubtitle()
         conn.selectSubtitleTrack(group.groupId, track.id)

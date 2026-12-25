@@ -189,3 +189,17 @@ Reminders for future agents. Each entry: the mistake class, the guard to apply.
   bounds; otherwise the UI shows impossible targets.
 - Verify license/notice claims against the actual archives (AAR contents,
   strings of bundled `.so`), not against build scripts alone.
+
+## Test and build environment
+
+- **`FakePlayer` values map is a `ConcurrentHashMap`.** Passing `"key" to null`
+  throws NullPointerException; omit the key instead. Guard: only add non-null
+  initial values in `FakePlayer.create`.
+
+- **Gradle 9.9.4 default 1.5 GiB daemon can be OOM-killed in 4 GiB sandboxes.**
+  Run with `--max-workers=1 -Dorg.gradle.jvmargs=-Xmx1024m
+  -XX:MaxMetaspaceSize=384m -Pkotlin.daemon.jvmargs=-Xmx512m` (V-39/V-40).
+
+- **The source tree must include `gradle/wrapper/gradle-wrapper.jar`.** Without
+  it `./gradlew` fails before Gradle starts; generate it with Gradle 9.9.4
+  (`wrapper` task in a temp project) and keep only the jar (V-37).

@@ -69,4 +69,5 @@
     <string name="value_multiplier">×%s</string>
     <string name="color_swatch">اللون %1$d</string>
     <string name="transcode_reason_duration_unknown">تعذر تحديد مدة الملف، لذا تم تخطي تحويل الصوت.</string>
+    <string name="transcode_reason_audio_decoder_unsupported">لا يوجد على هذا الجهاز مفكك ترميز صوتي لهذا الملف، لذا تم تخطي تحويل الصوت.</string>
 </resources>

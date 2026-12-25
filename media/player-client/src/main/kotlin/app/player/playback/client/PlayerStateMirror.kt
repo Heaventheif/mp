@@ -167,6 +167,7 @@ internal class PlayerStateMirror(
     private fun resetError() {
         pendingVideoError?.cancel()
         pendingVideoError = null
+        lastVideoError = null
         _error.value = null
     }
 

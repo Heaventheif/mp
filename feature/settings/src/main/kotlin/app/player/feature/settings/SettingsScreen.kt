@@ -294,7 +294,7 @@ private fun StorageSection(vm: SettingsViewModel, onMessage: (Int) -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        safTrees.forEach { tree ->
+        safTrees.sortedBy { it.toString() }.forEach { tree ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -402,7 +402,10 @@ private fun SubtitleSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
             TextButton(onClick = {
                 vm.applyGlobalSubDelayUs((globalDelayUs - 500_000L).coerceIn(-30_000_000L, 30_000_000L))
             }) {
@@ -571,7 +574,12 @@ private fun SubServerSection(vm: SettingsViewModel, onMessage: (Int) -> Unit) {
         TextButton(
             enabled = !urlInvalid,
             onClick = {
-                vm.applySubServer(urlText, tokenText.takeIf { it.isNotBlank() })
+                // Saving an empty URL clears the server: confirm first.
+                if (urlText.isBlank() && (savedUrl != null || hasToken)) {
+                    confirmClear = true
+                } else {
+                    vm.applySubServer(urlText, tokenText.takeIf { it.isNotBlank() })
+                }
             }
         ) { Text(stringResource(R.string.sub_server_save)) }
     }

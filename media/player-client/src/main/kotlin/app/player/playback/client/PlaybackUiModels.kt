@@ -49,8 +49,21 @@ data class PlaybackError(
     val message: String?
 )
 
-private fun isVideoRendererMessage(message: String?): Boolean =
-    message != null && (message.contains("VideoRenderer") || message.contains("video/"))
+private val VIDEO_CODEC_MARKERS = arrayOf(
+    "VideoRenderer", "video/", ".avc", ".hevc", ".vp8", ".vp9", ".av1",
+    ".mpeg2", ".mpeg4", ".h263", ".h264", ".h265"
+)
+
+private fun isVideoRendererMessage(message: String?, cause: Throwable? = null): Boolean {
+    var current: Throwable? = cause
+    while (current != null) {
+        val m = current.message
+        if (m != null && VIDEO_CODEC_MARKERS.any { m.contains(it, ignoreCase = true) }) return true
+        current = current.cause
+    }
+    return message != null &&
+        VIDEO_CODEC_MARKERS.any { message.contains(it, ignoreCase = true) }
+}
 
 fun playbackErrorOf(e: androidx.media3.common.PlaybackException): PlaybackError {
     val kind = when (e.errorCode) {
@@ -64,7 +77,7 @@ fun playbackErrorOf(e: androidx.media3.common.PlaybackException): PlaybackError 
         androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
         androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
 
-            if (isVideoRendererMessage(e.message)) PlaybackErrorKind.VIDEO_DECODER
+            if (isVideoRendererMessage(e.message, e.cause)) PlaybackErrorKind.VIDEO_DECODER
             else PlaybackErrorKind.DECODER
 
         androidx.media3.common.PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
@@ -85,5 +98,6 @@ interface HoldPlayback {
     fun stop()
 }
 
-fun subtitleTrackKey(language: String?, label: String?): String =
-    "${language.orEmpty()}|${label.orEmpty()}"
+fun subtitleTrackKey(language: String?, label: String?, index: Int = 0): String =
+    if (index == 0) "${language.orEmpty()}|${label.orEmpty()}"
+    else "${language.orEmpty()}|${label.orEmpty()}|$index"

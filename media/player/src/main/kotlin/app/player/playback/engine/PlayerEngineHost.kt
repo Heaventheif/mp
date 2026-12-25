@@ -203,8 +203,8 @@ internal class PlayerEngineHost(
                         val stillLeft = current == null ||
                             (current != ffmpegFallbackUri && !keepVideoNow)
                         if (stillLeft && (preferFfmpegAudio || preferFfmpegVideo)) {
-                            // Audio is AAC in the transcoded file, so the audio fallback
-                            // is no longer needed; preserve the video fallback if still valid.
+                            // The item left the FFmpeg audio/video fallback path; drop the
+                            // audio fallback and keep the video fallback only while valid.
                             suspendCatching {
                                 rebuildPlayer(preferFfmpegAudio = false, preferFfmpegVideo = keepVideoNow)
                             }

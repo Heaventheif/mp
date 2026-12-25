@@ -4,14 +4,17 @@ import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters
 import app.player.core.android.TranscodeState
 import app.player.playback.engine.FakePlayer
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -75,10 +78,14 @@ class TranscodeSessionBridgeTest {
 
     private class FakeEnv(
         var durationMs: Long = C.TIME_UNSET,
-        var space: Boolean = true
+        var space: Boolean = true,
+        var audioDecoder: Boolean = true
     ) : TranscodeEnvironment {
         val started = mutableListOf<Triple<Uri, String, Long>>()
-        override suspend fun hasEnoughSpace(sourceUri: Uri) = space
+        var spaceGate: CompletableDeferred<Boolean>? = null
+        override suspend fun hasEnoughSpace(sourceUri: Uri) =
+            spaceGate?.await() ?: space
+        override suspend fun hasPlatformAudioDecoder(sourceUri: Uri) = audioDecoder
         override suspend fun resolveDurationMs(sourceUri: Uri) = durationMs
         override fun startTranscodeService(sourceUri: Uri, displayName: String) {
             started += Triple(sourceUri, displayName, -1L)
@@ -111,7 +118,8 @@ class TranscodeSessionBridgeTest {
         return FakePlayer.create(
             mapOf(
                 "duration" to durationMs,
-                "currentMediaItem" to item
+                "currentMediaItem" to item,
+                "trackSelectionParameters" to TrackSelectionParameters.DEFAULT
             )
         )
     }
@@ -198,5 +206,48 @@ class TranscodeSessionBridgeTest {
         val started = env.started.single()
         assertEquals(src, started.first)
         assertEquals(1L, started.third)
+    }
+
+    @Test
+    fun `release during the disk-space preflight cancels the job and starts no service`() = runTest {
+        val repo = RecordingRepo()
+        val gate = CompletableDeferred<Boolean>()
+        val env = FakeEnv(durationMs = 60_000L, space = true).apply { spaceGate = gate }
+        val player = playerFor(durationMs = C.TIME_UNSET, currentUri = src)
+        val bridge = bridge(backgroundScope, repo, env, player)
+
+        bridge.startTranscodeFallback(item, src)
+        runCurrent()
+        // Release while hasEnoughSpace() is suspended.
+        bridge.release(keepActiveTranscoded = false)
+        gate.complete(true)
+        advanceUntilIdle()
+
+        assertTrue(env.started.isEmpty())
+        assertTrue(repo.tagged.isEmpty())
+        assertTrue(repo.calls.contains("abandon:1"))
+        assertTrue(repo.calls.contains("clear"))
+    }
+
+    @Test
+    fun `unsupported audio decoder fails fast without starting the service`() = runTest {
+        val repo = RecordingRepo()
+        val env = FakeEnv(durationMs = 60_000L, space = true, audioDecoder = false)
+        val player = playerFor(durationMs = C.TIME_UNSET, currentUri = src)
+
+        bridge(backgroundScope, repo, env, player).startTranscodeFallback(item, src)
+        advanceUntilIdle()
+
+        assertEquals(
+            TranscodeState.Failed(src, "audio_decoder_unsupported"),
+            repo.tagged.single().second
+        )
+        assertEquals(1L, repo.tagged.single().first)
+        assertTrue(env.started.isEmpty())
+        assertTrue(repo.untagged.isEmpty())
+        // The failure path plays the item without audio instead of leaving it silent.
+        assertTrue(
+            player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_AUDIO)
+        )
     }
 }

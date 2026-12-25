@@ -327,7 +327,9 @@ class PlaybackService : MediaSessionService() {
             return when (customCommand.customAction) {
                 ACTION_SET_DELAY -> {
 
-                    subtitleDelay.onSetDelay(extras.getLong(EXTRA_DELAY_US))
+                    subtitleDelay.onSetDelay(
+                        extras.getLong(EXTRA_DELAY_US).coerceIn(-30_000_000L, 30_000_000L)
+                    )
                     immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
 
