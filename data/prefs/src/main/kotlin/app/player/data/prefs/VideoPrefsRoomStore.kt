@@ -60,16 +60,11 @@ class VideoPrefsRoomStore(
 
     private val importMutex = Mutex()
 
-    enum class LegacyImportStatus { PENDING, DONE, FAILED }
-
     @Volatile
     private var imported = false
     @Volatile
     private var gaveUp = false
     private var importAttempts = 0
-
-    private val _legacyImportStatus = MutableStateFlow(LegacyImportStatus.PENDING)
-    val legacyImportStatus: StateFlow<LegacyImportStatus> = _legacyImportStatus.asStateFlow()
 
     private val failureNotice = MutableStateFlow(false)
     override val legacyImportFailed: StateFlow<Boolean> = failureNotice.asStateFlow()
@@ -85,12 +80,10 @@ class VideoPrefsRoomStore(
             val result = suspendCatching { legacyImport() }
             if (result.isSuccess) {
                 imported = true
-                _legacyImportStatus.value = LegacyImportStatus.DONE
                 failureNotice.value = false
             } else {
                 importAttempts++
                 result.exceptionOrNull()?.let { importFailed(importAttempts, it) }
-                _legacyImportStatus.value = LegacyImportStatus.FAILED
                 if (importAttempts >= MAX_IMPORT_ATTEMPTS) {
                     gaveUp = true
                     failureNotice.value = true

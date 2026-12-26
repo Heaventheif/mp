@@ -1,63 +1,41 @@
 package app.player.feature.video
 
+import androidx.compose.ui.unit.IntSize
 import app.player.core.model.SubtitleStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * P1.3 regressions: the in-video style sheet save must carry
- * backgroundOpacity into the global style (it previously snapped back to 0%),
- * and the gesture hit-test band must exclude anchored {\an8} blocks so a top
- * cue cannot stretch the drag band across the whole screen.
+ * Size steps stay relative to 100%, and the gesture hit-test band excludes
+ * anchored {\an8} blocks.
  */
 class PlayerScreenDecisionsTest {
 
     @Test
-    fun `style sheet save preserves background opacity`() {
-        val global = SubtitleStyle()
-        val edited = global.copy(
-            outlineFraction = 0.02f,
-            backgroundOpacity = 0.6f,
-            ignoreEmbedded = true
+    fun `percent steps snap to multiples and stay in range`() {
+        val base = SubtitleStyle.DEFAULT_SIZE
+        fun step(percent: Int, up: Boolean) = SubtitleStyle.percentOf(
+            SubtitleStyle.stepFraction(
+                base * percent / 100f, base, up,
+                SubtitleStyle.SIZE_STEP, SubtitleStyle.SIZE_PERCENT
+            ),
+            base
         )
-        val merged = mergeGlobalSubtitleStyle(global, edited)
-        assertEquals(0.6f, merged.backgroundOpacity, 0.0001f)
-        assertEquals(0.02f, merged.outlineFraction, 0.0001f)
-        assertEquals(true, merged.ignoreEmbedded)
+        assertEquals(110, step(100, up = true))
+        assertEquals(90, step(100, up = false))
+        assertEquals(130, step(127, up = true))
+        assertEquals(120, step(127, up = false))
+        assertEquals(220, step(220, up = true))
+        assertEquals(50, step(50, up = false))
     }
 
     @Test
-    fun `style sheet save keeps unrelated global fields untouched`() {
-        val global = SubtitleStyle(sizeFraction = 0.05f, bottomMarginFraction = 0.08f)
-        val edited = global.copy(backgroundOpacity = 0.4f)
-        val merged = mergeGlobalSubtitleStyle(global, edited)
-        assertEquals(0.05f, merged.sizeFraction, 0.0001f)
-        assertEquals(0.08f, merged.bottomMarginFraction, 0.0001f)
-    }
-
-    @Test
-    fun `saving the global size and color clears older per-video overrides`() {
-        val base = SubtitleStyle(sizeFraction = 0.06f, textColor = 0xFF00FF00.toInt())
-        val state = VideoSubtitleUiState(subSize = 0.09f, subColor = 0xFF0000FF.toInt())
-
-        // Opening the sheet shows the old overrides; resetting them to the global
-        // values must clear the override instead of keeping the stale 0.09f.
-        val reset = state.withStyleSavedForVideo(base.copy(backgroundOpacity = 0.5f), base)
-        assertNull(reset.subSize)
-        assertNull(reset.subColor)
-
-        // A value that differs from the global one is still kept as an override.
-        val changed = state.withStyleSavedForVideo(base.copy(sizeFraction = 0.08f), base)
-        assertEquals(0.08f, changed.subSize!!, 0.0001f)
-        assertNull(changed.subColor)
-    }
-
-    @Test
-    fun `background padding scales with font size not with block height`() {
-        assertEquals(subtitleBackgroundPad(40f), subtitleBackgroundPad(40f), 0f)
-        assertEquals(subtitleBackgroundPad(40f) * 2f, subtitleBackgroundPad(80f), 0.0001f)
-        assertEquals(7.2f, subtitleBackgroundPad(40f), 0.0001f)
+    fun `subtitle reference height follows the fitted video frame`() {
+        // Portrait screen, landscape video: limited by width.
+        assertEquals(607.5f, subtitleFrameHeight(IntSize(1080, 2400), 16f / 9f), 0.01f)
+        // Picture-in-picture window with the video's ratio: the window height.
+        assertEquals(180f, subtitleFrameHeight(IntSize(320, 180), 16f / 9f), 0.01f)
     }
 
     @Test

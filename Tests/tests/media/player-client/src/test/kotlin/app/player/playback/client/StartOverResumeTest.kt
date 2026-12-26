@@ -72,9 +72,9 @@ class StartOverResumeTest {
         assertEquals(1.5f, playbackSpeed(isVideo = true, savedSpeed = 1.5f, defaultSpeed = 1f))
         // No saved speed: the default applies.
         assertEquals(1f, playbackSpeed(isVideo = true, savedSpeed = null, defaultSpeed = 1f))
-        // M19: audio keeps variable speed too (podcasts/lectures/audiobooks).
+        // Audio keeps its own saved speed but never takes the video default.
         assertEquals(1.5f, playbackSpeed(isVideo = false, savedSpeed = 1.5f, defaultSpeed = 1.25f))
-        assertEquals(1.25f, playbackSpeed(isVideo = false, savedSpeed = null, defaultSpeed = 1.25f))
+        assertEquals(1f, playbackSpeed(isVideo = false, savedSpeed = null, defaultSpeed = 1.25f))
         // Invalid saved speed falls back to the default.
         assertEquals(1.25f, playbackSpeed(isVideo = true, savedSpeed = 0f, defaultSpeed = 1.25f))
     }

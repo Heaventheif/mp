@@ -73,9 +73,6 @@ class TranscodeRepository(
         file.absoluteFile
     }
 
-    /** True while [file] is an in-flight transcode output the encoder still owns. */
-    fun isActiveWrite(file: File): Boolean = file in activeWrites
-
     /** True while the Settings cache clear must keep [file]. */
     fun isProtectedOutput(file: File): Boolean = file in activeWrites || canonical(file) in finishedOutputs
 

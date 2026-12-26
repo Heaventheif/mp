@@ -46,17 +46,10 @@
     <string name="speed_reset">Reset to 1×</string>
     <string name="speed_sheet_title">Playback speed ×%s</string>
     <string name="subtitle_color">Text color</string>
-    <string name="subtitle_ignore_embedded">Ignore embedded styling</string>
     <string name="subtitle_outline_color">Outline color</string>
     <string name="subtitle_outline_size">Outline size</string>
     <string name="subtitle_size">Font size</string>
     <string name="subtitle_style">Subtitle style</string>
-    <string name="subtitle_bottom_margin">Bottom margin</string>
-    <string name="subtitle_background_opacity">Background opacity</string>
-    <string name="subtitle_style_video_section">This video only</string>
-    <string name="subtitle_style_global_section">Global style (all videos)</string>
-    <string name="subtitle_style_preview">Preview</string>
-    <string name="subtitle_preview_text">This is a sample subtitle — نموذج</string>
     <string name="color_white">White</string>
     <string name="color_yellow">Yellow</string>
     <string name="color_green">Green</string>
@@ -65,9 +58,7 @@
     <string name="color_black">Black</string>
     <string name="color_red">Red</string>
     <string name="color_blue">Blue</string>
-    <string name="reset">Reset</string>
     <string name="value_multiplier">×%s</string>
-    <string name="color_swatch">Color %1$d</string>
     <string name="transcode_reason_duration_unknown">The media duration could not be determined, so audio conversion was skipped.</string>
     <string name="transcode_reason_audio_decoder_unsupported">This device has no audio decoder for the file, so audio conversion was skipped.</string>
 </resources>

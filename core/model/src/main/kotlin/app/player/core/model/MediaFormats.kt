@@ -12,8 +12,6 @@ object MediaFormats {
         "mts", "mpg", "mpeg", "vob", "flv", "wmv", "ogv", "rm", "rmvb", "asf", "f4v"
     )
 
-    val SUBTITLE_EXT: Set<String> = SubtitleFormats.ALL_EXT
-
     val SUPPORTED_EXT: Set<String> = AUDIO_EXT + VIDEO_EXT
 
     private val MIME_BY_EXT: Map<String, String> = mapOf(
@@ -42,13 +40,6 @@ object MediaFormats {
             ext in VIDEO_EXT -> 1 to (mime ?: "application/octet-stream")
             else -> null
         }
-    }
-
-    fun looksLikeMediaExtension(name: String): Boolean {
-        val ext = extOf(name)
-        if (ext.isEmpty() || ext.length > 5) return false
-        if (ext in AUDIO_EXT || ext in VIDEO_EXT) return true
-        return ext in SUBTITLE_EXT
     }
 
     private val GUESS_MIME_EXT = setOf(

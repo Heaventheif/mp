@@ -1,5 +1,7 @@
 package app.player
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import android.content.Context
 import app.player.core.database.AppDatabase
 import app.player.core.database.RoomTransactionRunner
@@ -106,6 +108,15 @@ internal class DataGraph(
             store = RoomVideoPrefsRowStore(videoPrefs),
             log = appLogger
         )
+    }
+
+    /** Older versions saved the video default speed on songs; clear it once. */
+    internal fun resetLeakedAudioSpeeds() {
+        appScope.launch(Dispatchers.IO) {
+            app.player.core.suspendCatching {
+                playbackPrefs.resetAudioSpeedsOnce { database.playbackStateDao().resetAudioSpeeds() }
+            }
+        }
     }
 
     internal val playbackStateRepo by lazy {

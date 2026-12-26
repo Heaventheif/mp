@@ -26,6 +26,12 @@ class PlaybackParamsAuthority(
     @Volatile
     private var holdPreSpeed: Float? = null
 
+    // Audio speed is per track: remember what the user picked in this session.
+    private val audioSpeeds = java.util.concurrent.ConcurrentHashMap<String, Float>()
+
+    @Volatile
+    private var lastItemId: String? = null
+
     val holdActive: Boolean get() = holdPreSpeed != null
 
     fun persistedSpeed(): Float = holdPreSpeed ?: player.playbackParameters.speed
@@ -83,10 +89,14 @@ class PlaybackParamsAuthority(
         val mediaId = player.currentMediaItem?.mediaId
         val explicit = requestedSpeed?.takeIf { it.first == mediaId }?.second
         requestedSpeed = null
+        val sameItem = mediaId != null && mediaId == lastItemId
+        lastItemId = mediaId
+        val sessionSpeed = if (isVideo) null else mediaId?.let { audioSpeeds[it] }
         val speed = resolveItemTransitionSpeed(
-            requestedForItem = explicit,
+            requestedForItem = explicit ?: sessionSpeed,
             declaredSpeed = declaredSpeed,
-            currentSpeed = player.playbackParameters.speed
+            // A new audio track never inherits the previous item's speed.
+            currentSpeed = if (isVideo || sameItem) player.playbackParameters.speed else 1f
         )
         writeIfChanged(paramsFor(isVideo, speed, audioPitch))
     }
@@ -94,8 +104,20 @@ class PlaybackParamsAuthority(
     fun onSpeedRequest(speed: Float) {
         if (!speed.isFinite() || speed <= 0f) return
         val clamped = speed.coerceIn(SPEED_MIN, SPEED_MAX)
-        player.currentMediaItem?.mediaId?.let { requestedSpeed = it to clamped }
+        player.currentMediaItem?.mediaId?.let {
+            requestedSpeed = it to clamped
+            if (!isVideo()) audioSpeeds[it] = clamped
+        }
         writeIfChanged(paramsFor(isVideo(), clamped, audioPitch))
+    }
+
+    /** Applies a persisted per-track speed unless the track changed or the user already chose one. */
+    fun onSavedAudioSpeed(mediaId: String, speed: Float) {
+        if (!speed.isFinite() || speed <= 0f) return
+        if (player.currentMediaItem?.mediaId != mediaId || audioSpeeds.containsKey(mediaId)) return
+        val clamped = speed.coerceIn(SPEED_MIN, SPEED_MAX)
+        if (holdPreSpeed != null) holdPreSpeed = clamped
+        else writeIfChanged(paramsFor(false, clamped, audioPitch))
     }
 
     fun onRestoredVideoSpeed(speed: Float, isVideo: Boolean) {

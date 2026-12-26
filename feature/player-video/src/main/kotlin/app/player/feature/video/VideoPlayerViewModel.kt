@@ -149,9 +149,6 @@ class VideoPlayerViewModel(
     fun setSubEnabled(enabled: Boolean) { _subs.value = _subs.value.copy(subEnabled = enabled) }
     fun onEmbeddedTrackPicked(track: String) { _subs.value = _subs.value.withTrackPicked(track) }
     fun onExternalSubAttached() { _subs.value = _subs.value.withSubAttached() }
-    fun onStyleSavedForVideo(style: SubtitleStyle) {
-        _subs.value = _subs.value.withStyleSavedForVideo(style, globalSubtitleStyle.value)
-    }
 
     fun setDefaultSpeed(value: Float) { appScope.launch { playbackSettings.setDefaultSpeed(value) } }
     fun setVideoBackgroundAudio(enabled: Boolean) { appScope.launch { playbackSettings.setVideoBackgroundAudio(enabled) } }

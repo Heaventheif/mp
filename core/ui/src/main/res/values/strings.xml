@@ -46,17 +46,10 @@
     <string name="speed_reset">إعادة إلى ×1</string>
     <string name="speed_sheet_title">سرعة التشغيل ×%s</string>
     <string name="subtitle_color">لون النص</string>
-    <string name="subtitle_ignore_embedded">تجاهل التنسيق المضمّن</string>
     <string name="subtitle_outline_color">لون الحدود</string>
     <string name="subtitle_outline_size">حجم الحدود</string>
     <string name="subtitle_size">حجم الخط</string>
     <string name="subtitle_style">نمط الترجمة</string>
-    <string name="subtitle_bottom_margin">الهامش السفلي</string>
-    <string name="subtitle_background_opacity">شفافية خلفية النص</string>
-    <string name="subtitle_style_video_section">خصائص هذا الفيديو فقط</string>
-    <string name="subtitle_style_global_section">النمط العام (كل الفيديوهات)</string>
-    <string name="subtitle_style_preview">معاينة</string>
-    <string name="subtitle_preview_text">هذا نموذج ترجمة — Sample subtitle</string>
     <string name="color_white">أبيض</string>
     <string name="color_yellow">أصفر</string>
     <string name="color_green">أخضر</string>
@@ -65,9 +58,7 @@
     <string name="color_black">أسود</string>
     <string name="color_red">أحمر</string>
     <string name="color_blue">أزرق</string>
-    <string name="reset">إعادة ضبط</string>
     <string name="value_multiplier">×%s</string>
-    <string name="color_swatch">اللون %1$d</string>
     <string name="transcode_reason_duration_unknown">تعذر تحديد مدة الملف، لذا تم تخطي تحويل الصوت.</string>
     <string name="transcode_reason_audio_decoder_unsupported">لا يوجد على هذا الجهاز مفكك ترميز صوتي لهذا الملف، لذا تم تخطي تحويل الصوت.</string>
 </resources>

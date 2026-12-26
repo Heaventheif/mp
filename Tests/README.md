@@ -1,4 +1,4 @@
-# fs_media 1.8.3 test package
+# fs_media 1.8.4 test package
 
 This package holds the JVM unit tests for the fs_media source tree. The source
 tree contains no `src/test` folders and no test dependencies.
@@ -22,7 +22,7 @@ already in the environment.
 
 ```sh
 python3 run-tests.py --source /path/to/fs_media
-python3 run-tests.py --source /path/to/fs_media-1.8.3.zip
+python3 run-tests.py --source /path/to/fs_media-1.8.4.zip
 python3 run-tests.py --source /path/to/fs_media --module core/model --module data/library
 ```
 

@@ -7,35 +7,22 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.text.Layout
-import android.text.SpannableStringBuilder
-import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristic
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
-import android.text.style.BackgroundColorSpan
-import android.text.style.CharacterStyle
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
-import android.text.style.UnderlineSpan
-import android.graphics.Typeface
 import android.view.View
 import app.player.playback.client.SubtitleAnchor
 import app.player.playback.client.SubtitleCue
 import kotlin.math.ceil
 import kotlin.math.min
 
-/** Background padding around subtitle text, proportional to the font size. */
-internal fun subtitleBackgroundPad(textSizePx: Float): Float = textSizePx * 0.18f
-
 class OutlineSubtitleView(context: Context) : View(context) {
 
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val borderPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
-    private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private val bitmapRect = RectF()
-    private val textBlockRect = RectF()
 
     var textColor: Int = 0xFFFFFFFF.toInt()
         set(value) { if (field == value) return; field = value; layoutsDirty = true; invalidate() }
@@ -50,12 +37,6 @@ class OutlineSubtitleView(context: Context) : View(context) {
         set(value) { if (field == value) return; field = value; layoutsDirty = true; invalidate() }
 
     var bottomPaddingFraction: Float = 0.08f
-        set(value) { if (field == value) return; field = value; invalidate() }
-
-    var ignoreEmbeddedStyling: Boolean = false
-        set(value) { if (field == value) return; field = value; layoutsDirty = true; invalidate() }
-
-    var backgroundOpacity: Float = 0f
         set(value) { if (field == value) return; field = value; invalidate() }
 
     // M7: view-local bounds of the last drawn text flow; hitSubtitle uses them
@@ -120,32 +101,28 @@ class OutlineSubtitleView(context: Context) : View(context) {
         textBlocks = cues.mapNotNull { cue ->
             if (cue.bitmap != null) return@mapNotNull null
             val text = cue.text ?: return@mapNotNull null
-            val (builder, an) = styledTextFor(text)
+            val (plain, an) = plainTextFor(text)
 
             val align = alignmentFor(cue, an)
-            val direction = textDirectionFor(builder)
+            val direction = textDirectionFor(plain)
 
             // Positioned cues (\pos fraction or a left/right \an column) use a
             // tight layout width; a 90%-wide layout traps them in the clamp.
             val positioned = cue.positionFraction != null || (an != null && an.col != 1)
             val layoutWidth = if (positioned) {
-                val desired = ceil(Layout.getDesiredWidth(builder, textPaint)).toInt() + 2
+                val desired = ceil(Layout.getDesiredWidth(plain, textPaint)).toInt() + 2
                 desired.coerceIn(1, widthPx)
             } else widthPx
 
             val textLayout = StaticLayout.Builder
-                .obtain(builder, 0, builder.length, textPaint, layoutWidth)
+                .obtain(plain, 0, plain.length, textPaint, layoutWidth)
                 .setAlignment(align)
                 .setTextDirection(direction)
                 .setLineSpacing(0f, 1f)
                 .build()
             val borderLayout = if (outlineWidthPx > 0f) {
-                // M3: color spans in the shared builder would override
-                // borderPaint.color, so the border gets its own copy without
-                // color/background spans.
-                val borderText = stripColorSpans(builder)
                 StaticLayout.Builder
-                    .obtain(borderText, 0, borderText.length, borderPaint, layoutWidth)
+                    .obtain(plain, 0, plain.length, borderPaint, layoutWidth)
                     .setAlignment(align)
                     .setTextDirection(direction)
                     .setLineSpacing(0f, 1f)
@@ -200,84 +177,16 @@ class OutlineSubtitleView(context: Context) : View(context) {
     private data class AnPlacement(val row: Int, val col: Int)
 
     /**
-     * Normalizes a cue's text for rendering. Extracts the first valid {\anN}
-     * placement override and removes EVERY {\anN} marker and <i>/<b>/<u> tag
-     * by deleting matched ranges in reverse offset order, so Media3 embedded
-     * spans (Spanned) copied into the builder keep correct bounds. Tag spans
-     * are re-applied on the cleaned text unless styling is ignored entirely.
+     * Drops all embedded styling (spans and <i>/<b>/<u> tags) and every {\anN}
+     * marker, so cues always use the user's style. The first valid marker is
+     * returned as the cue's placement.
      */
-    private fun styledTextFor(text: CharSequence): Pair<CharSequence, AnPlacement?> {
-        var an: AnPlacement? = null
-        val deletions = ArrayList<IntRange>()
-        for (m in AN_MARKER.findAll(text)) {
-            val n = m.groupValues[1].toIntOrNull()
-            if (an == null && n != null && n in 1..9) {
-                an = AnPlacement((n - 1) / 3, (n - 1) % 3)
-            }
-            deletions.add(m.range)
-        }
-        val tagRequests = ArrayList<Triple<String, Int, Int>>()
-        if (!ignoreEmbeddedStyling) {
-            // Pair open/close tags into (name, contentStart, contentEnd) ranges in
-            // ORIGINAL offsets; unclosed tags cover the remainder.
-            val opens = ArrayList<Pair<String, Int>>()
-            for (m in STYLE_TAG.findAll(text)) {
-                val name = m.groupValues[1].lowercase()
-                if (m.value.startsWith("</", ignoreCase = true)) {
-                    val idx = opens.indexOfLast { it.first == name }
-                    if (idx >= 0) {
-                        val (n, start) = opens.removeAt(idx)
-                        tagRequests.add(Triple(n, start, m.range.first))
-                    }
-                } else {
-                    opens.add(name to m.range.last + 1)
-                }
-            }
-            opens.forEach { (name, start) -> tagRequests.add(Triple(name, start, text.length)) }
-        }
-        STYLE_TAG.findAll(text).forEach { deletions.add(it.range) }
-
-        val result = if (ignoreEmbeddedStyling) {
-            // Plain text only: spans and markup are both dropped. Ranges are
-            // drained in forward order because the builder cursor only moves
-            // forward; overlapping ranges are skipped after the first one.
-            val sb = StringBuilder(text.length)
-            var cursor = 0
-            for (r in deletions.sortedBy { it.first }) {
-                if (r.first < cursor) continue
-                if (r.first > text.length) break
-                sb.append(text, cursor, r.first)
-                cursor = (r.last + 1).coerceAtMost(text.length)
-            }
-            if (cursor < text.length) sb.append(text, cursor, text.length)
-            SpannableStringBuilder(sb)
-        } else {
-            // Copy keeps every Media3 span; reverse-order deletion shifts span
-            // bounds for us, then tag spans are re-applied at mapped offsets.
-            val sb = SpannableStringBuilder(text)
-            deletions.sortedByDescending { it.first }.forEach { r -> sb.delete(r.first, r.last + 1) }
-            val sorted = deletions.sortedBy { it.first }
-            fun finalOffset(orig: Int): Int {
-                var cut = 0
-                for (r in sorted) if (r.last + 1 <= orig) cut += r.last + 1 - r.first
-                return orig - cut
-            }
-            tagRequests.forEach { (name, start, end) ->
-                val s = finalOffset(start).coerceIn(0, sb.length)
-                val e = finalOffset(end).coerceIn(0, sb.length)
-                if (e > s) {
-                    sb.setSpan(styleSpanFor(name), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-            }
-            sb
-        }
-        return result to an
-    }
-
-    private fun styleSpanFor(name: String): Any = when (name) {
-        "i" -> StyleSpan(Typeface.ITALIC)
-        "b" -> StyleSpan(Typeface.BOLD)
-        else -> UnderlineSpan()
+    private fun plainTextFor(text: CharSequence): Pair<String, AnPlacement?> {
+        val an = AN_MARKER.findAll(text)
+            .mapNotNull { it.groupValues[1].toIntOrNull() }
+            .firstOrNull { it in 1..9 }
+            ?.let { AnPlacement((it - 1) / 3, (it - 1) % 3) }
+        return text.toString().replace(AN_MARKER, "").replace(STYLE_TAG, "") to an
     }
 
     private fun textDirectionFor(text: CharSequence): TextDirectionHeuristic =
@@ -314,16 +223,6 @@ class OutlineSubtitleView(context: Context) : View(context) {
         }
         if (inkRight <= inkLeft) return 0f to layout.width.toFloat()
         return inkLeft to inkRight
-    }
-
-    private fun stripColorSpans(text: CharSequence): CharSequence {
-        if (text !is Spanned) return text
-        val spans = text.getSpans(0, text.length, CharacterStyle::class.java)
-            .filter { it is ForegroundColorSpan || it is BackgroundColorSpan }
-        if (spans.isEmpty()) return text
-        val sb = SpannableStringBuilder(text)
-        spans.forEach { sb.removeSpan(it) }
-        return sb
     }
 
     private fun positionedLeft(
@@ -423,26 +322,8 @@ class OutlineSubtitleView(context: Context) : View(context) {
 
         val placed = placedBitmaps
         val sizedBitmaps = flowBitmaps
-        val bgAlpha = (backgroundOpacity.coerceIn(0f, 1f) * 255f).toInt()
-        // Padding scales with the font, not with the whole block height, so a
-        // two-line or three-line cue keeps a normal background border.
-        val pad = subtitleBackgroundPad(textSizePx)
-        // Each flow block with a background advances by its padding as well.
-        var y = flowHeight
-        if (bgAlpha > 0) {
-            for (block in textBlocks) {
-                if (block.top == null) y += pad * 2f
-            }
-        }
-
-        val startY = ((height * (1f - bottomPaddingFraction)) - y).coerceAtLeast(0f)
-        // Shift the flow by one padding so the last background box ends exactly
-        // at the bottom margin instead of one padding above or below it.
-        val hasFlowBackground = bgAlpha > 0 && textBlocks.any { it.top == null }
-        var drawY = startY + if (hasFlowBackground) pad else 0f
+        var drawY = ((height * (1f - bottomPaddingFraction)) - flowHeight).coerceAtLeast(0f)
         val cx = width / 2f
-
-        if (bgAlpha > 0) backgroundPaint.color = (bgAlpha shl 24) or 0x000000
 
         // Hit-test band via the shared decision helper: only bottom-flow
         // blocks contribute, so an \an8 top cue cannot stretch the band.
@@ -451,18 +332,6 @@ class OutlineSubtitleView(context: Context) : View(context) {
             val (textLayout, borderLayout) = block
             val left = block.left ?: (cx - textLayout.width / 2f)
             val top = block.top ?: drawY
-            if (bgAlpha > 0) {
-                // M1: box the real line bounds of every line (getLineLeft /
-                // getLineRight), which follow RTL and per-line alignment.
-                val (inkLeft, inkRight) = inkBounds(textLayout)
-                textBlockRect.set(
-                    left + inkLeft - pad,
-                    top - pad,
-                    left + inkRight + pad,
-                    top + textLayout.height + pad
-                )
-                canvas.drawRoundRect(textBlockRect, pad * 0.6f, pad * 0.6f, backgroundPaint)
-            }
             if (outlineWidthPx > 0f && borderLayout != null) {
                 canvas.withSave {
                     translate(left, top)
@@ -476,7 +345,7 @@ class OutlineSubtitleView(context: Context) : View(context) {
             bounds.add(
                 SubtitleBlockBounds(top, top + textLayout.height, anchored = block.top != null)
             )
-            if (block.top == null) drawY += textLayout.height + if (bgAlpha > 0) pad * 2f else 0f
+            if (block.top == null) drawY += textLayout.height
         }
         val band = subtitleHitBand(bounds)
         textTopPx = band?.first ?: -1

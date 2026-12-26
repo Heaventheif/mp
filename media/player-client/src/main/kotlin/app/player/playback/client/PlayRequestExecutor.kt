@@ -3,7 +3,6 @@ package app.player.playback.client
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -38,11 +37,6 @@ internal class PlayRequestExecutor<C : Any>(
     private val execLock = Mutex()
 
     private val seatLock = Any()
-
-    fun submit(afterRun: suspend () -> Unit = {}, run: suspend (C) -> Unit): Job {
-        val req = enqueue(afterRun, run)
-        return scope.launch { execute(req) }
-    }
 
     /** Runs the request and returns true only when the player accepted it. */
     suspend fun submitAndAwait(afterRun: suspend () -> Unit = {}, run: suspend (C) -> Unit): Boolean {

@@ -1,6 +1,5 @@
 package app.player.feature.video
 
-import app.player.core.model.SubtitleStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -13,20 +12,6 @@ internal fun shouldPauseOnScreenOff(
     isVideo: Boolean,
     backgroundAudioEnabled: Boolean?
 ): Boolean = isVideo && backgroundAudioEnabled == false
-
-/**
- * Fields of an in-video style-sheet edit that are saved globally when the
- * user saves the sheet (per-video fields go through onStyleSavedForVideo).
- * backgroundOpacity MUST be included or the sheet's opacity slider snaps
- * back to 0% after saving.
- */
-internal fun mergeGlobalSubtitleStyle(global: SubtitleStyle, edited: SubtitleStyle): SubtitleStyle =
-    global.copy(
-        outlineFraction = edited.outlineFraction,
-        outlineColor = edited.outlineColor,
-        backgroundOpacity = edited.backgroundOpacity,
-        ignoreEmbedded = edited.ignoreEmbedded
-    )
 
 /** Drawn block bounds: [anchored] blocks (\anN top cues) are excluded from hit tests. */
 internal data class SubtitleBlockBounds(

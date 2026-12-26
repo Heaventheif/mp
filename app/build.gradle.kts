@@ -4,8 +4,8 @@ plugins {
 }
 
 // The release workflow reads these two lines and passes -PreleaseRevision=N.
-val baseVersionName = "1.8.3"
-val baseVersionCode = 40
+val baseVersionName = "1.8.4"
+val baseVersionCode = 41
 val releaseRevision = providers.gradleProperty("releaseRevision").orNull?.toInt() ?: 0
 require(releaseRevision in 0..99) { "releaseRevision must be between 0 and 99" }
 

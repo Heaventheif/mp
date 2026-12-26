@@ -1,6 +1,5 @@
 package app.player.media.subtitle
 
-import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.text.CuesWithTiming
 import java.util.ArrayDeque
@@ -13,8 +12,6 @@ open class EmbeddedCueStore(private val maxCues: Int = 2048) {
     private val cues = ArrayDeque<CuesWithTiming>()
 
     private var evictedOldest = false
-
-    open val size: Int get() = synchronized(lock) { cues.size }
 
     private fun isTextChunk(cwt: CuesWithTiming): Boolean =
         cwt.cues.all { it.bitmap == null }
@@ -34,15 +31,6 @@ open class EmbeddedCueStore(private val maxCues: Int = 2048) {
                 evictedOldest = true
             }
         }
-    }
-
-    fun activeAt(positionUs: Long): List<Cue> = synchronized(lock) {
-        cues.filter { cwt ->
-            val end = if (cwt.durationUs == androidx.media3.common.C.TIME_UNSET)
-                Long.MAX_VALUE
-            else cwt.startTimeUs + cwt.durationUs
-            positionUs >= cwt.startTimeUs && positionUs < end
-        }.flatMap { it.cues }
     }
 
     open fun covers(positionUs: Long): Boolean = synchronized(lock) {

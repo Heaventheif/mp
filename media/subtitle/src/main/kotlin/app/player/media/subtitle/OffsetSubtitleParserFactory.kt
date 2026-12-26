@@ -88,7 +88,6 @@ class OffsetSubtitleParserFactory(
     private class MergedCueStore(
         private val stores: List<EmbeddedCueStore>
     ) : EmbeddedCueStore() {
-        override val size: Int get() = stores.sumOf { it.size }
         override val hasTextCues: Boolean get() = stores.any { it.hasTextCues }
         override fun covers(positionUs: Long): Boolean =
             stores.any { it.hasTextCues && it.covers(positionUs) }

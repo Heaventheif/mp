@@ -27,6 +27,10 @@ class AppContainer(context: Context) : RootContainer {
 
     private val data = DataGraph(appContext, appLogger, appScope, ioWriteScope, scanScope)
 
+    init {
+        data.resetLeakedAudioSpeeds()
+    }
+
     private val playback = PlaybackGraph(
         data, appLogger, appScope, ::playbackSessionToken
     )

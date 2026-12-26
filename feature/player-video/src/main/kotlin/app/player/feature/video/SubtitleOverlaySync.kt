@@ -14,7 +14,6 @@ import app.player.playback.client.PlayerVideoSize
 import app.player.playback.client.SubtitleCue
 import app.player.playback.client.PlayerConnection
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -140,6 +139,12 @@ internal fun cuesOnViewAttach(
     lastExternalCues: List<SubtitleCue>
 ): List<SubtitleCue> =
     if (externalSubsActive && externalVisible) lastExternalCues else lastCues
+
+/** Default distance of the subtitle from the bottom of the video frame. */
+internal const val DEFAULT_SUB_BOTTOM = 0.08f
+
+internal fun subtitleFrameHeight(boxSize: IntSize, videoRatio: Float): Float =
+    minOf(boxSize.height.toFloat(), boxSize.width / videoRatio)
 
 internal fun defaultSubtitleBottom(
     boxSize: IntSize,

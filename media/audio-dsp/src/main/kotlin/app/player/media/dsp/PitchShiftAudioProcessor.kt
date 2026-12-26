@@ -73,10 +73,6 @@ class PitchShiftAudioProcessor(
         voicePitch.updateAndGet { it.copy(pitch = clean) }
     }
 
-    fun setVoiceParams(params: VoiceParams?) {
-        voicePitch.updateAndGet { it.copy(voice = params) }
-    }
-
     /** Applies a voice preset and its pitch in one write (see M2). */
     fun setVoiceAndPitch(params: VoiceParams?, pitch: Float) {
         voicePitch.set(VoicePitch(params, sanitizePitch(pitch)))

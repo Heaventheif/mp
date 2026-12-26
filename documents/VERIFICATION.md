@@ -109,3 +109,6 @@ large font scale), clearing cache during active transcode.
   compile evidence; V-24/V-27 are current compiler/test output.
 - The first run's daemon loss was environment memory pressure (V-22); serial
   workers resolved it (V-26/V-27).
+| V-67 | L1 | Subtitle sheet + cleanup: kotlinc 2.3.10 over all main sources before/after (no Android classpath), diagnostics diffed; percent-step checks run on JVM; XML parse; `tools/check_architecture.py` | No syntax errors; only new diagnostics are unresolved Android/Compose types and members that depend on them; step checks OK; XML OK; architecture OK. NOT a full compile. Gradle tests NOT RUN (dl.google.com and services.gradle.org blocked) | sandbox | 2026-12-26 |
+| V-68 | L1 | Global-only subtitle style + always-plain cues: V-67 kotlinc diff, dead-code scan and `tools/check_architecture.py` repeated | Same result as V-67; architecture checked in this run. Gradle tests NOT RUN | sandbox | 2026-12-26 |
+| V-69 | L1 | `verify_binding()` after version bump to 1.8.4 | PASSED: source 1.8.4, test package 11, 30 build files matched (binding only, no tests) | sandbox | 2026-12-26 |

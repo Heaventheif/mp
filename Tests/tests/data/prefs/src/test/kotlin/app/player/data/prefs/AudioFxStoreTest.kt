@@ -28,8 +28,8 @@ import java.io.File
 
 /**
  * Preference persistence contracts. Special attention to persisted PITCH values
- * (D-25): values up to 1.6 must survive round-trips unchanged with today's model;
- * the D-25 raise to 1.85 must keep that true (see PitchD25RequirementTest).
+ * values inside 0.50..1.60 must survive round-trips unchanged;
+ * values outside the range are clamped to it.
  *
  * Timing: the 180 ms debounce (AudioFxStore.MANUAL_PITCH_DEBOUNCE_MS) is exercised
  * with real time. Negative assertions run strictly before the 180 ms mark; positive
@@ -125,18 +125,15 @@ class AudioFxStoreTest {
     }
 
     @Test
-    fun `stored pitch values up to 16 survive unchanged (D-25 compat)`() {
+    fun `stored pitch values up to 16 survive unchanged (range compat)`() {
         val s = newStore()
         runBlocking { s.setPitch(1.6f) }
         assertEquals(1.6f, stateNow(s).pitch)
+        runBlocking { s.setPitch(0.5f) }
+        assertEquals(0.5f, stateNow(s).pitch)
+        // Values outside 0.50..1.60 are clamped to the slider range
         runBlocking { s.setPitch(0.4f) }
-        assertEquals(0.4f, stateNow(s).pitch)
-        // D-25 (Phase 3): values up to the raised MAX 1.85 are kept as-is
-        runBlocking { s.setPitch(1.7f) }
-        assertEquals(1.7f, stateNow(s).pitch)
-        runBlocking { s.setPitch(1.85f) }
-        assertEquals(1.85f, stateNow(s).pitch)
-        // values above MAX clamp to MAX
+        assertEquals(Pitch.MIN, stateNow(s).pitch)
         runBlocking { s.setPitch(2.0f) }
         assertEquals(Pitch.MAX, stateNow(s).pitch)
     }

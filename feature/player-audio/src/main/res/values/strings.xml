@@ -14,7 +14,6 @@
     <string name="eq_master">تمكين التأثيرات</string>
     <string name="eq_preamp">تعزيز مستوى الصوت</string>
     <string name="eq_virtualizer">المؤثر المكاني</string>
-    <string name="hz_value">%1$d هرتز</string>
     <string name="next">التالي</string>
     <string name="pause">إيقاف مؤقت</string>
     <string name="pitch">النغمة</string>

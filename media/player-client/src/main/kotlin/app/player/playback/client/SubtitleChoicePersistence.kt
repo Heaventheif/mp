@@ -9,17 +9,6 @@ import kotlinx.coroutines.withContext
 
 private const val SubsPersistTag = "PlaybackDiag"
 
-suspend fun persistExternalSubtitleChoice(
-    appContext: Context,
-    durableSubs: app.player.domain.DurableSubtitleRepository,
-    k: String,
-    uri: Uri,
-    log: AppLogger = app.player.core.log.NoopAppLogger,
-    keyResolver: (String) -> String = { it }
-): String = persistExternalSubtitleChoiceResolved(
-    appContext, durableSubs, k, uri, log, keyResolver
-).second
-
 suspend fun persistExternalSubtitleChoiceResolved(
     appContext: Context,
     durableSubs: app.player.domain.DurableSubtitleRepository,

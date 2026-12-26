@@ -20,7 +20,7 @@
     <string name="settings_storage">Storage</string>
     <string name="settings_video_audio_desc">Keep audio playing after leaving the video screen</string>
     <string name="settings_video_audio">Play video audio in background</string>
-    <string name="settings_default_speed_desc">Default speed applied when a new file starts</string>
+    <string name="settings_default_speed_desc">Speed for new videos (songs start at 1× and keep their own speed)</string>
     <string name="settings_playback">Playback</string>
     <string name="settings">Settings</string>
     <string name="settings_edit">Edit</string>

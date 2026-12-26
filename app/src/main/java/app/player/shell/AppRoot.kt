@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.player.core.model.ExternalPlayResult
-import app.player.core.model.UiMedia
 import app.player.core.android.StorageAccessChecker
 import app.player.R
 import app.player.shell.contracts.RootContainer

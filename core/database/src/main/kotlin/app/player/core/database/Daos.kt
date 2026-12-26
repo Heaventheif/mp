@@ -226,9 +226,6 @@ interface MediaDao {
     @Query("SELECT DISTINCT volume FROM media WHERE source = :source")
     suspend fun volumesOf(source: Int): List<String>
 
-    @Query("UPDATE media SET contentHash = :hash WHERE `key` = :key")
-    suspend fun updateHash(key: String, hash: String)
-
     /**
      * Stores a computed hash ONLY if the row still matches the metadata the hash
      * was computed from (file replaced/re-tagged between read and write => 0
@@ -268,6 +265,10 @@ interface PlaybackStateDao {
 
     @Query("UPDATE playback_state SET positionMs = :positionMs, speed = :speed, lastPlayedAt = :at WHERE mediaKey = :key")
     suspend fun updatePosition(key: String, positionMs: Long, speed: Float, at: Long)
+
+    /** Resets speeds of audio tracks (media.type != 1, i.e. not video). */
+    @Query("UPDATE playback_state SET speed = 1.0 WHERE mediaKey IN (SELECT `key` FROM media WHERE type != 1)")
+    suspend fun resetAudioSpeeds()
 
     @Query("DELETE FROM playback_state")
     suspend fun clearAll()

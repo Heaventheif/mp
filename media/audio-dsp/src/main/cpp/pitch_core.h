@@ -22,6 +22,16 @@ public:
     static constexpr int kMaxBands = 6;
     static constexpr int kChunkFrames = 4096;
     static constexpr float kSoftClipThreshold = 0.9f;
+    // Manual pitch (no voice preset): limit the linear frequency mapping to the
+    // tonal range and keep headroom so loud masters do not hit the soft clipper.
+    static constexpr float kManualTonalityHz = 8000.f;
+    static constexpr float kManualGainDb = -3.f;
+    static constexpr float kFormantBaseHz = 150.f;
+    // Peak limiter: stays below the soft clipper, so loud peaks are turned down
+    // smoothly instead of being reshaped (which is audible as crackle).
+    static constexpr float kLimiterCeiling = 0.89f;
+    static constexpr float kAttackSeconds = 0.005f;
+    static constexpr float kReleaseSeconds = 0.4f;
 
     PitchCore(int channels, int sampleRate)
         : channels_(channels), sampleRate_(sampleRate) {
@@ -29,12 +39,15 @@ public:
         stretch_.configure(
                 channels,
                 static_cast<int>(sampleRate * 0.12),
-                std::max(1, static_cast<int>(sampleRate * 0.02)),
+                std::max(1, static_cast<int>(sampleRate * 0.03)),
                 true);
 
-        // Deterministic formant policy: a fresh handle must match the state a
-        // handle has after setVoice(null) was pushed (formant compensation on).
-        stretch_.setFormantSemitones(0.f, true);
+        // A fresh handle must match the state after setVoice(null): manual pitch.
+        // Formant compensation stays off there, because its single-voice pitch
+        // estimate is unreliable on mixed music and adds noise and doubling.
+        stretch_.setFormantSemitones(0.f, false);
+        tonality_ = tonalityFor(kManualTonalityHz);
+        targetGain_ = currentGain_ = dbToGain(kManualGainDb);
 
         int maxFlush = std::max(kChunkFrames, stretch_.inputLatency() + stretch_.outputLatency());
         for (int c = 0; c < channels; ++c) {
@@ -43,6 +56,10 @@ public:
             // the real-time audio thread, even at 192 kHz.
             planarOut_.emplace_back(static_cast<size_t>(maxFlush), 0.f);
         }
+        limiter_.assign(static_cast<size_t>(maxFlush), 1.f);
+        // Looking backwards from a peak, the gain may rise 6 dB per attack time.
+        attackSlope_ = std::pow(2.f, 1.f / (kAttackSeconds * sampleRate));
+        releaseCoeff_ = std::exp(-1.f / (kReleaseSeconds * sampleRate));
         inPtr_.resize(channels);
         outPtr_.resize(channels);
 
@@ -68,17 +85,25 @@ public:
         if (!std::isfinite(formantSemitones)) formantSemitones = 0.f;
         formantSemitones = std::max(-24.f, std::min(24.f, formantSemitones));
 
-        stretch_.setFormantSemitones(formantSemitones, true);
+        if (!std::isfinite(gainDb)) gainDb = 0.f;
+        const bool manual = bands.empty() && formantSemitones == 0.f &&
+                            !(tonalityHz > 0.f) && gainDb == 0.f;
 
-        if (std::isfinite(tonalityHz) && tonalityHz > 0.f) {
-            tonality_ = std::min(0.49f, tonalityHz / static_cast<float>(sampleRate_));
+        stretch_.setFormantSemitones(formantSemitones, !manual);
+        // A fixed envelope base: re-estimating it on every block wavers on music.
+        stretch_.setFormantBase(kFormantBaseHz / static_cast<float>(sampleRate_));
+
+        if (manual) {
+            tonality_ = tonalityFor(kManualTonalityHz);
+            gainDb = kManualGainDb;
+        } else if (std::isfinite(tonalityHz) && tonalityHz > 0.f) {
+            tonality_ = tonalityFor(tonalityHz);
         } else {
             tonality_ = 0.f;
         }
         applyTranspose();
 
-        if (!std::isfinite(gainDb)) gainDb = 0.f;
-        targetGain_ = std::pow(10.0, std::max(-24.f, std::min(24.f, gainDb)) / 20.0);
+        targetGain_ = dbToGain(std::max(-24.f, std::min(24.f, gainDb)));
         startGainRamp();
 
         configureBands(bands);
@@ -90,6 +115,7 @@ public:
         std::fill(bandStates_.begin(), bandStates_.end(), BiquadState{});
         currentGain_ = targetGain_;
         rampRemaining_ = 0;
+        limiterGain_ = 1.f;
     }
 
     void process(const int16_t* in, int16_t* out, int frames) {
@@ -108,6 +134,7 @@ public:
         if (frames > static_cast<int>(planarOut_[0].size())) {
             for (int c = 0; c < channels_; ++c)
                 planarOut_[c].resize(static_cast<size_t>(frames), 0.f);
+            limiter_.resize(static_cast<size_t>(frames), 1.f);
         }
         for (int c = 0; c < channels_; ++c) outPtr_[c] = planarOut_[c].data();
         stretch_.flush(outPtr_.data(), frames);
@@ -124,6 +151,12 @@ private:
     };
 
     static Biquad identity() { return Biquad{}; }
+
+    float tonalityFor(float hz) const {
+        return std::min(0.49f, hz / static_cast<float>(sampleRate_));
+    }
+
+    static double dbToGain(float db) { return std::pow(10.0, db / 20.0); }
 
     void applyTranspose() {
         stretch_.setTransposeFactor(pitchFactor_, tonality_);
@@ -255,6 +288,36 @@ private:
     }
 
     void interleave(int16_t* out, int frames) {
+        applyToneAndGain(frames);
+        computeLimiter(frames);
+        for (int i = 0; i < frames; ++i) {
+            for (int c = 0; c < channels_; ++c) {
+                float v = softClip(planarOut_[c][i] * limiter_[i]);
+                if (!std::isfinite(v)) v = 0.f;
+                v = std::max(-0.999f, std::min(0.999f, v));
+                out[i * channels_ + c] = static_cast<int16_t>(std::lrintf(v * 32768.0f));
+            }
+        }
+    }
+
+    // One gain for all channels (keeps the stereo image). The whole chunk is
+    // known, so the reduction starts before each peak without adding latency.
+    void computeLimiter(int frames) {
+        for (int i = 0; i < frames; ++i) {
+            float peak = 0.f;
+            for (int c = 0; c < channels_; ++c) peak = std::max(peak, std::fabs(planarOut_[c][i]));
+            limiter_[i] = peak > kLimiterCeiling ? kLimiterCeiling / peak : 1.f;
+        }
+        for (int i = frames - 2; i >= 0; --i)
+            limiter_[i] = std::min(limiter_[i], limiter_[i + 1] * attackSlope_);
+        for (int i = 0; i < frames; ++i) {
+            const float released = 1.f - (1.f - limiterGain_) * releaseCoeff_;
+            limiterGain_ = std::min(limiter_[i], released);
+            limiter_[i] = limiterGain_;
+        }
+    }
+
+    void applyToneAndGain(int frames) {
         for (int i = 0; i < frames; ++i) {
             if (rampRemaining_ > 0) {
                 currentGain_ += gainStep_;
@@ -287,11 +350,7 @@ private:
                     v = static_cast<float>(y);
                 }
 
-                v = softClip(v * gain);
-                if (!std::isfinite(v)) v = 0.f;
-                v = std::max(-0.999f, std::min(0.999f, v));
-                const float scaled = v * 32768.0f;
-                out[i * channels_ + c] = static_cast<int16_t>(std::lrintf(scaled));
+                planarOut_[c][i] = v * gain;
             }
         }
     }
@@ -301,6 +360,10 @@ private:
     signalsmith::stretch::SignalsmithStretch<float> stretch_;
     std::vector<std::vector<float>> planarIn_, planarOut_;
     std::vector<float*> outPtr_;
+    std::vector<float> limiter_;
+    float limiterGain_ = 1.f;
+    float attackSlope_ = 1.f;
+    float releaseCoeff_ = 0.f;
     std::vector<const float*> inPtr_;
 
     float pitchFactor_ = 1.f;

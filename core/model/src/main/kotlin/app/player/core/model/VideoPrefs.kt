@@ -19,6 +19,8 @@ data class VideoPrefs(
 
     val subDelayUs: Long? = null,
 
+    // subSize/subColor: subtitle style is global now; kept only so the Room schema and
+    // legacy import stay unchanged.
     val subSize: Float? = null,
 
     val subColor: Int? = null,

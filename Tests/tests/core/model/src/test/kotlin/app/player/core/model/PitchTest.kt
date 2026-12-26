@@ -4,21 +4,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Contracts of the current pitch model. D-25 (Pitch.MAX = 1.85f) was approved
- * and IMPLEMENTED in Phase 3 (2026-12-21); the bound-dependent assertions were
- * updated to the raised range. See [PitchD25RequirementTest] for the D-25
- * requirements that are now active.
- */
+/** Contracts of the pitch model: 0.50..1.60 in 0.05 steps. */
 class PitchTest {
 
     @Test
     fun `clamp keeps values inside the current bounds`() {
-        assertEquals(0.4f, Pitch.clamp(0.1f))
+        assertEquals(0.5f, Pitch.clamp(0.1f))
         assertEquals(Pitch.MAX, Pitch.clamp(2.0f))
-        assertEquals(1.85f, Pitch.clamp(2.0f))
+        assertEquals(1.6f, Pitch.clamp(2.0f))
         assertEquals(1.0f, Pitch.clamp(1.0f))
-        // legacy maximum stays valid after the D-25 raise
         assertEquals(1.6f, Pitch.clamp(1.6f))
     }
 
@@ -35,11 +29,11 @@ class PitchTest {
         assertEquals(1.0f, Pitch.clamp(1.017f))
         // 1.03 -> Math.round(20.6)=21 -> 1.05
         assertEquals(1.05f, Pitch.clamp(1.03f))
-        // 0.426 -> Math.round(8.52)=9 -> 0.45
-        assertEquals(0.45f, Pitch.clamp(0.426f))
+        // 0.526 -> Math.round(10.52)=11 -> 0.55
+        assertEquals(0.55f, Pitch.clamp(0.526f))
         // exact grid value is untouched
         assertEquals(1.6f, Pitch.clamp(1.6f))
-        assertEquals(0.4f, Pitch.clamp(0.4f))
+        assertEquals(0.5f, Pitch.clamp(0.4f))
     }
 
     @Test
@@ -49,19 +43,19 @@ class PitchTest {
         // out-of-range fractions are clamped before conversion
         assertEquals(Pitch.MIN, Pitch.fromFraction(-1f))
         assertEquals(Pitch.MAX, Pitch.fromFraction(2f))
-        // The 0.05 value grid maps to fractions k/29 (range 1.45 = 29 grid steps);
+        // The 0.05 value grid maps to fractions k/22 (range 1.1 = 22 grid steps);
         // those points are exact fixed points of the round trip.
-        for (k in 0..29) {
-            val f = k / 29f
+        for (k in 0..22) {
+            val f = k / 22f
             val back = Pitch.toFraction(Pitch.fromFraction(f))
             assertEquals("round trip must preserve grid fraction $f", f, back, 1e-4f)
         }
         // arbitrary fractions land on the grid: error is bounded by half a grid step
-        // in value space (0.025) which is 1/58 in fraction space
+        // in value space (0.025) which is 1/44 in fraction space
         for (i in 0..100) {
             val f = i / 100f
             val back = Pitch.toFraction(Pitch.fromFraction(f))
-            assertTrue("|round-trip($f) = $back| must be within 1/58", kotlin.math.abs(back - f) <= 1f / 58f + 1e-4f)
+            assertTrue("|round-trip($f) = $back| must be within 1/44", kotlin.math.abs(back - f) <= 1f / 44f + 1e-4f)
         }
     }
 
@@ -74,8 +68,8 @@ class PitchTest {
 
     @Test
     fun `slider steps derive from bounds and the grid`() {
-        // (1.85 - 0.4) * 20 - 1 = 28
-        assertEquals(28, Pitch.SLIDER_STEPS)
+        // (1.6 - 0.5) * 20 - 1 = 21
+        assertEquals(21, Pitch.SLIDER_STEPS)
         // grid step is exactly 0.05: STEPS_PER_UNIT = 20
         assertEquals(0.05f, 1f / 20f, 1e-9f)
     }

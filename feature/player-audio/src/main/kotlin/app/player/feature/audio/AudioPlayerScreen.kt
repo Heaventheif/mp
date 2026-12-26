@@ -45,6 +45,7 @@ import app.player.core.model.UiMedia
 import app.player.ui.common.AppIcons
 import app.player.ui.common.AutoMirroredBackIcon
 import app.player.ui.common.MediaThumb
+import app.player.ui.common.SpeedSheet
 import app.player.ui.common.formatDuration
 import app.player.playback.client.PlayerConnection
 import app.player.playback.client.friendlyFormatName
@@ -72,6 +73,8 @@ fun AudioPlayerScreen(
     val pitch by conn.effectivePitch.collectAsStateWithLifecycle()
 
     var showAudioMenu by remember { mutableStateOf(false) }
+    val speed by conn.speed.collectAsStateWithLifecycle()
+    var showSpeed by remember { mutableStateOf(false) }
 
     val repeatDesc = stringResource(
 
@@ -107,9 +110,27 @@ fun AudioPlayerScreen(
                     .padding(start = 4.dp)
             )
 
+            TextButton(onClick = { showSpeed = true }) {
+                Text(
+                    stringResource(
+                        R.string.value_multiplier,
+                        String.format(java.util.Locale.US, "%.2f", speed)
+                    )
+                )
+            }
+
             IconButton(onClick = { showAudioMenu = true }) {
                 Icon(AppIcons.MoreVert, stringResource(R.string.audio_options))
             }
+        }
+
+        if (showSpeed) {
+            SpeedSheet(
+                current = speed,
+                onSpeed = { conn.setSpeed(it) },
+                onSetDefault = null,
+                onDismiss = { showSpeed = false }
+            )
         }
 
         if (showAudioMenu) {

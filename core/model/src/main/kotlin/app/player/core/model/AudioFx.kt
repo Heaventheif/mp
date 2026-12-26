@@ -4,11 +4,10 @@ package app.player.core.model
 const val PREAMP_MAX_MB = 600
 
 object Pitch {
-    const val MIN = 0.4f
-    // D-25 (owner-approved 2026-12-21): raised 1.6f -> 1.85f so presets up to
-    // child_very (~1.80) display without slider pinning. Grid step 0.05, stored
-    // values <= 1.6 stay valid, no DB migration (AudioFxStore clamps through Pitch).
-    const val MAX = 1.85f
+    // Manual slider range, grid step 0.05. Stored values outside it are clamped on
+    // read, so no migration is needed. Voice presets have their own VoiceParams bounds.
+    const val MIN = 0.5f
+    const val MAX = 1.6f
     const val DEFAULT = 1f
     private const val STEPS_PER_UNIT = 20
 

@@ -4,7 +4,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import android.content.Context
 import android.net.Uri
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
 import app.player.media.subtitle.ExternalSubtitle
 import app.player.core.android.UriDisplayNameResolver
@@ -156,9 +155,6 @@ internal class SubtitleOverlayController(
         if (_externalSubs.value != null) return
         sendDelayToService(us)
     }
-
-    fun activeExternalTextAt(posMs: Long): String? =
-        _externalSubs.value?.let { ExternalSubtitle.activeAt(it, posMs) }
 
     fun activeExternalEntriesAt(posMs: Long): List<String> =
         _externalSubs.value?.let { ExternalSubtitle.activeEntriesAt(it, posMs) } ?: emptyList()

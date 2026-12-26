@@ -1,7 +1,7 @@
 {
   "project": "fs_media",
-  "sourceVersion": "1.8.3",
-  "packageVersion": "10",
+  "sourceVersion": "1.8.4",
+  "packageVersion": "11",
   "modules": [
     "app",
     "core/database",
@@ -18,7 +18,7 @@
     "media/subtitle"
   ],
   "buildFileHashes": {
-    "app/build.gradle.kts": "a04fa8728aaa33db6dfb04022767d10e34ae5e8bf8c1c69d9ff41cae27112db5",
+    "app/build.gradle.kts": "c4f60fc414f27372c8193c04f166f017d3b124ca297ff6128949f346493b8632",
     "build.gradle.kts": "0b1b14de0df6891a163f585f1d28cfcabc139633dc1f0fee295e4f71813701cd",
     "core/android/build.gradle.kts": "ff3097a3c39e571b0383093d6ae7c61014b615f05c8557f39c67074c40b4a7e3",
     "core/common/build.gradle.kts": "44f56fa20646b54c90ccd36f63d4056cd0ef2f746d1fa0f7a80927abb83acea3",

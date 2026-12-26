@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.player.ui.theme.*
 import app.player.core.android.gates.PlayerMediaSnapshotProvider
-import app.player.core.model.SubtitleStyle
 import app.player.core.model.VideoPrefs
 import app.player.playback.client.PlayerConnection
 import app.player.playback.client.setSubtitleDelay
@@ -176,17 +175,16 @@ fun VideoPlayerScreen(
 
     LaunchedEffect(
         ui.subBottom, ui.rotateMode, ui.aspectMode, ui.brightness,
-        subs.subEnabled, subs.subDelayPerVideo, subs.subSize, subs.subColor,
+        subs.subEnabled, subs.subDelayPerVideo,
         subs.extSubUri, subs.subTrack
     ) {
         val key = currentKey
         if (key != null && ui.loadedKey == key) {
             val current = VideoPrefs(
-                0L, ui.subBottom, ui.rotateMode, ui.aspectMode, ui.brightness,
-                subs.subEnabled, subs.subDelayPerVideo, subs.subSize, subs.subColor,
-                subs.extSubUri, subs.subTrack,
-
-                0L
+                subBottom = ui.subBottom, rotate = ui.rotateMode, aspect = ui.aspectMode,
+                brightness = ui.brightness,
+                subEnabled = subs.subEnabled, subDelayUs = subs.subDelayPerVideo,
+                extSubUri = subs.extSubUri, subTrack = subs.subTrack
             )
 
             // Normalized baseline: ignore deprecated delayUs and the auto-filled default subBottom.
@@ -206,11 +204,7 @@ fun VideoPlayerScreen(
         }
     }
 
-    val globalStyle by vm.globalSubtitleStyle.collectAsStateWithLifecycle()
-    val subtitleStyle = globalStyle.copy(
-        sizeFraction = subs.subSize ?: globalStyle.sizeFraction,
-        textColor = subs.subColor ?: globalStyle.textColor
-    )
+    val subtitleStyle by vm.globalSubtitleStyle.collectAsStateWithLifecycle()
 
     var boxTopInWindow by remember { mutableStateOf(0f) }
 
@@ -222,7 +216,6 @@ fun VideoPlayerScreen(
     SubtitleBottomTracker(
         subBottom = subBottomState,
         boxSize = boxSize,
-        style = subtitleStyle,
         videoSize = videoSize,
         aspectMode = ui.aspectMode,
         inPip = inPip,
@@ -299,7 +292,6 @@ fun VideoPlayerScreen(
             VideoSurface(conn = conn, aspectMode = ui.aspectMode, inPip = inPip)
 
             SubtitleOverlayLayer(
-                context = context,
                 videoSize = videoSize,
                 boxSize = boxSize,
                 subtitleStyle = subtitleStyle,
@@ -445,35 +437,23 @@ fun VideoPlayerScreen(
         title = title,
         speed = speed,
         durationMs = duration,
-        // The sheet slider starts from the effective bottom of THIS video
-        // (per-video subBottom or the global default), not the global fraction.
-        subtitleStyle = subtitleStyle.copy(
-            bottomMarginFraction = ui.subBottom ?: subtitleStyle.bottomMarginFraction
-        ),
+        subtitleStyle = subtitleStyle,
         delayUs = subs.delayUs,
         aspectMode = ui.aspectMode,
         rotateMode = ui.rotateMode,
         onApplyDelay = { applyDelay(it) },
         onSetAspect = { vm.setAspect(it) },
         onSetRotate = { vm.setRotate(it) },
-        onSetSubBottom = { vm.setSubBottom(it); vm.setUserBottom(it) },
         onlineSessionFor = onlineSessionFor,
         releaseOnlineSession = vm::releaseOnlineSession,
         clearOnlineSessions = vm::clearOnlineSessions,
         onSetDefaultSpeed = { value -> vm.setDefaultSpeed(value) },
-        onSetGlobalStyle = { style ->
-            vm.setSubtitleStyle(style)
-        },
         onSubEnabledChanged = { vm.setSubEnabled(it) },
 
         onSubTrackPicked = { vm.onEmbeddedTrackPicked(it) },
 
         onSubAttached = { vm.onExternalSubAttached() },
-        onSaveStyleForVideo = { style ->
-
-            vm.onStyleSavedForVideo(style)
-            vm.setSubtitleStyle(mergeGlobalSubtitleStyle(globalStyle, style))
-        },
+        onStyleChange = { vm.setSubtitleStyle(it) },
 
         onMessage = onMessage
     )

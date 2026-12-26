@@ -166,6 +166,18 @@ internal class PlayerEngineHost(
                         isVideo = isVideo,
                         declaredSpeed = mediaItem.declaredInitialSpeed()
                     )
+
+                    // Queue neighbours carry no declared speed: load their own saved one.
+                    if (!isVideo && mediaItem.declaredInitialSpeed() == null) {
+                        val id = mediaItem.mediaId
+                        scope.launch {
+                            suspendCatching {
+                                deps.playbackState.saved(id)?.let {
+                                    paramsAuthority.onSavedAudioSpeed(id, it.speed)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 mediaItem?.let { m ->

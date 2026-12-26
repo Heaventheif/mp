@@ -426,3 +426,13 @@ concise description of the actual change.
   `MediaActionsCoordinatorTest`.
 - Not changed: `parseTtml` `break` (in Kotlin it exits the enclosing `while`, not
   the `when`); `nextExternalBoundaryMs` linear scan kept (low impact).
+
+## Subtitle style simplification and dead-code cleanup (2026-12-26)
+
+- `core/ui/.../SubtitleStyleSheet.kt` -> only text color, font size %, outline color, outline size %; applied immediately; no preview, sliders or buttons.
+- `core/model/.../SubtitleStyle.kt`, `data/prefs/.../SubtitlePrefsStore.kt` -> removed bottom margin, background opacity and ignore-embedded fields; percent step helpers.
+- `feature/player-video` (VideoOverlays, SubtitleOverlaySync, OutlineSubtitleView, VideoSheets, VideoPlayerScreen) -> text and outline scale from the fitted video height; PiP 1.7x boost and 11sp floor removed; background drawing removed.
+- Dead code removed: unused functions/DAO query/status flow/cue-store members, unused imports and strings, app strings that only shadowed library strings.
+- `Tests/` -> PlayerScreenDecisionsTest updated; unused test imports removed.
+- All four subtitle settings are global (per-video size/color overrides removed from player state; DB columns kept, unused). Embedded styling is always ignored: `OutlineSubtitleView` draws plain text and keeps only `{\anN}` placement.
+- Version 1.8.3 -> 1.8.4 (`baseVersionCode` 40 -> 41); test manifest re-bound (package 11); `TESTS.md` now points to `Tests/`.

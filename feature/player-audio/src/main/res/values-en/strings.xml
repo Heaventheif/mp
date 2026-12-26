@@ -14,7 +14,6 @@
     <string name="eq_master">Enable effects</string>
     <string name="eq_preamp">Volume boost</string>
     <string name="eq_virtualizer">Virtualizer</string>
-    <string name="hz_value">%1$d Hz</string>
     <string name="next">Next</string>
     <string name="pause">Pause</string>
     <string name="pitch">Pitch</string>

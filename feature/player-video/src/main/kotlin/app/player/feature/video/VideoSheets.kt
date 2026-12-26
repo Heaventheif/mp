@@ -64,7 +64,6 @@ internal fun VideoSheetsHost(
     onApplyDelay: (Long) -> Unit,
     onSetAspect: (Int) -> Unit,
     onSetRotate: (Int) -> Unit,
-    onSetSubBottom: (Float) -> Unit,
     onSetDefaultSpeed: (Float) -> Unit,
 
     onSubAttached: () -> Unit = {},
@@ -73,11 +72,9 @@ internal fun VideoSheetsHost(
     releaseOnlineSession: (String) -> Unit,
     clearOnlineSessions: () -> Unit,
 
-    onSetGlobalStyle: (SubtitleStyle) -> Unit = {},
+    onStyleChange: (SubtitleStyle) -> Unit = {},
     onSubEnabledChanged: (Boolean) -> Unit = {},
     onSubTrackPicked: (String) -> Unit = {},
-
-    onSaveStyleForVideo: ((SubtitleStyle) -> Unit)? = null,
 
     onMessage: (Int) -> Unit = {}
 ) {
@@ -135,17 +132,7 @@ internal fun VideoSheetsHost(
     if (state.style) {
         SubtitleStyleSheet(
             style = subtitleStyle,
-            videoPlayer = true,
-            onSave = { style ->
-
-                // Per-video bottom margin: routed when the new sheet slider changes it.
-                if (style.bottomMarginFraction != subtitleStyle.bottomMarginFraction) {
-                    onSetSubBottom(style.bottomMarginFraction)
-                }
-                val perVideo = onSaveStyleForVideo
-                if (perVideo != null) perVideo(style)
-                else onSetGlobalStyle(style)
-            },
+            onChange = onStyleChange,
             onDismiss = { state.style = false }
         )
     }

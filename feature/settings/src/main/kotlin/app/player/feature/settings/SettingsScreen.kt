@@ -98,7 +98,7 @@ fun SettingsScreen(feature: SettingsFeature, onMenu: () -> Unit, onMessage: (Int
     if (showStyleSheet) {
         SubtitleStyleSheet(
             style = subtitleStyle,
-            onSave = { style ->
+            onChange = { style ->
                 vm.applySubtitleStyle(style)
             },
             onDismiss = { showStyleSheet = false }

@@ -37,7 +37,6 @@ import app.player.ui.common.AppIcons
 import app.player.ui.common.PlayerDialog
 import app.player.ui.common.formatDuration
 import app.player.playback.client.PlayerConnection
-import android.content.Context
 import android.view.ViewGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.WindowInsets
@@ -206,14 +205,13 @@ internal fun VideoSurface(
 internal fun SubtitleBottomTracker(
     subBottom: State<Float?>,
     boxSize: IntSize,
-    style: SubtitleStyle,
     videoSize: app.player.playback.client.PlayerVideoSize?,
     aspectMode: Int,
     inPip: Boolean,
     out: MutableFloatState
 ) {
     val eff = subBottom.value ?: defaultSubtitleBottom(
-        boxSize, style.bottomMarginFraction, videoSize, aspectMode, inPip
+        boxSize, DEFAULT_SUB_BOTTOM, videoSize, aspectMode, inPip
     )
     SideEffect { out.floatValue = eff }
 }
@@ -221,7 +219,6 @@ internal fun SubtitleBottomTracker(
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 internal fun SubtitleOverlayLayer(
-    context: Context,
     videoSize: app.player.playback.client.PlayerVideoSize?,
     boxSize: IntSize,
     subtitleStyle: SubtitleStyle,
@@ -230,14 +227,9 @@ internal fun SubtitleOverlayLayer(
     subtitleViewRef: androidx.compose.runtime.MutableState<OutlineSubtitleView?>
 ) {
     val effectiveBottom = bottomState.value
-    val ratio = videoSize?.aspectRatio ?: (16f / 9f)
-    val refH = if (boxSize.height > 0 && boxSize.width > 0)
-        minOf(boxSize.height.toFloat(), boxSize.width / ratio) else 1f
-    val pipBoost = if (inPip) 1.7f else 1f
-    val minTextPx = if (inPip) 11f * (context.resources.displayMetrics.density * context.resources.configuration.fontScale) else 0f
-    val textFraction =
-        if (boxSize.height > 0) subtitleStyle.sizeFraction * refH / boxSize.height * pipBoost
-        else subtitleStyle.sizeFraction
+    // Text and outline share one reference (the fitted video height), so their
+    // proportion holds in portrait, landscape and picture-in-picture.
+    val frameH = subtitleFrameHeight(boxSize, videoSize?.aspectRatio ?: (16f / 9f))
     val subBottomNow = if (inPip) minOf(effectiveBottom, 0.08f) else effectiveBottom
     AndroidView(
         factory = { ctx ->
@@ -245,15 +237,11 @@ internal fun SubtitleOverlayLayer(
         },
         onRelease = { subtitleViewRef.value = null },
         update = { sv ->
-            sv.textSizePx = maxOf(textFraction * boxSize.height, minTextPx)
+            sv.textSizePx = subtitleStyle.sizeFraction * frameH
             sv.textColor = subtitleStyle.textColor
             sv.outlineColor = subtitleStyle.outlineColor
-            sv.outlineWidthPx =
-                subtitleStyle.outlineFraction * boxSize.height
+            sv.outlineWidthPx = subtitleStyle.outlineFraction * frameH
             sv.bottomPaddingFraction = subBottomNow
-            sv.backgroundOpacity = subtitleStyle.backgroundOpacity
-
-            sv.ignoreEmbeddedStyling = subtitleStyle.ignoreEmbedded
         },
         modifier = Modifier.fillMaxSize()
     )

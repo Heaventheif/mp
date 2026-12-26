@@ -3,57 +3,15 @@
     <string name="app_name">FS MEDIA</string>
 
     <string name="about">About</string>
-    <string name="version">Version %1$s</string>
-
-
-    <string name="about_third_party">Third-party components</string>
-    <string name="license_ffmpeg">FFmpeg 6.0 (audio + video)</string>
-    <string name="license_libvpx">libvpx</string>
-    <string name="license_dav1d">dav1d</string>
-    <string name="license_signalsmith">Signalsmith Stretch/Linear</string>
-    <string name="license_androidx">AndroidX, Media3 &amp; Compose</string>
-    <string name="about_license_note">FFmpeg 6.0 is licensed LGPL-3.0+; the license text is bundled in the app and can be read in full via the View button next to FFmpeg. NextLib (including the rebuilt FFmpeg libraries) is licensed GPL-3.0, and the GPL-3.0, MIT and BSD license texts are also bundled and viewable in-app.</string>
-    <string name="about_source_offer_title">Corresponding source (GPL-3.0)</string>
-    <string name="about_source_offer_text">The complete corresponding source code for this build is available upon request at: %1$s</string>
-    <string name="about_source_offer_url">https://github.com/Heaventheif/mp</string>
-
-    <string name="license_view">View</string>
-    <string name="license_viewer_title">%1$s License (full text)</string>
 
     <string name="section_audio">Audio</string>
     <string name="section_video">Videos</string>
     <string name="history">History</string>
     <string name="settings">Settings</string>
 
-    <string name="search_hint">Search by file name…</string>
-    <string name="no_media">No media files found</string>
-    <string name="loading_list">Loading list</string>
-    <string name="no_results">No matching results</string>
-
         <string name="mini_player_dismiss">Stop playback and hide the player</string>
-    <string name="close">Clear search</string>
-    <string name="all_files">All files</string>
-    <string name="folder_root">Internal storage</string>
-    <string name="items_count">%1$d items</string>
-    <string name="sort">Sort</string>
-    <string name="sort_name">Name</string>
-    <string name="sort_date">Date</string>
-    <string name="sort_size">Size</string>
-    <string name="sort_duration">Duration</string>
-    <string name="sort_asc">Ascending</string>
-    <string name="sort_desc">Descending</string>
 
-    <string name="duplicates">Possible duplicates: %1$d</string>
-
-    <string name="volume_sd">SD card</string>
-    <string name="more">More</string>
-
-    <string name="action_play">Play</string>
-    <string name="action_play_next">Play next</string>
-    <string name="action_delete">Delete file</string>
-    <string name="action_info">File info</string>
     <string name="action_share">Share file</string>
-    <string name="action_rename">Rename file</string>
 
     <string name="rename_title">Rename file</string>
     <string name="rename_label">New file name</string>
@@ -73,166 +31,17 @@
     <string name="delete_failed">Could not delete the file</string>
     <string name="delete_cancelled">Delete cancelled</string>
 
-    <string name="info_name">Name</string>
-    <string name="info_path">Path</string>
-    <string name="info_type">Type</string>
-    <string name="info_size">Size</string>
-    <string name="info_duration">Duration</string>
-    <string name="info_resolution">Resolution</string>
-    <string name="info_codec">Codec</string>
-    <string name="info_added">Last modified</string>
-    <string name="unknown">Unknown</string>
-    <string name="audio">Audio</string>
-    <string name="video">Video</string>
-
     <string name="perm_title">All files access</string>
     <string name="perm_text">The app needs "All files access" to show your library and automatically load subtitle files stored next to your videos. Access stays on your device only.</string>
     <string name="perm_grant">Grant permission</string>
-    <string name="perm_denied_hint">Some files or features won\'t be available without permission</string>
-    <string name="regrant">Re-grant permission</string>
 
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="next">Next</string>
     <string name="previous">Previous</string>
-    <string name="back">Back</string>
-    <string name="repeat_all">Repeat all</string>
-    <string name="repeat_one">Repeat one</string>
-    <string name="repeat_off">No repeat</string>
-    <string name="shuffle">Shuffle</string>
-    <string name="speed">Playback speed</string>
-    <string name="speed_custom">Custom speed</string>
-    <string name="speed_reset">Reset to 1×</string>
-    <string name="pitch">Pitch</string>
-    <string name="start_over">Start from the beginning</string>
-
-    <string name="eq_title">Equalizer</string>
-    <string name="eq_master">Enable effects</string>
-    <string name="eq_preamp">Volume boost</string>
-    <string name="eq_preset">Preset</string>
-    <string name="preset_flat">Flat</string>
-    <string name="preset_bass">Strong bass</string>
-    <string name="preset_vocal">Clear voice</string>
-    <string name="preset_rock">Rock</string>
-    <string name="preset_pop">Pop</string>
-    <string name="preset_jazz">Jazz</string>
-    <string name="preset_classic">Classical</string>
-    <string name="preset_dance">Dance</string>
-    <string name="preset_hall">Hall</string>
-    <string name="preset_custom">Custom</string>
-    <string name="eq_bass">Bass boost</string>
-    <string name="eq_virtualizer">Virtualizer</string>
-    <string name="eq_reset">Restore defaults</string>
-    <string name="eq_not_supported">Not supported on this device</string>
-    <string name="voice_preset">Voice character</string>
-    <string name="voice_intensity">Filter intensity</string>
-    <string name="voice_filter_unavailable">Voice filter is unavailable for this file</string>
-    <string name="voice_normal">Normal</string>
-    <string name="voice_manual">Manual</string>
-    <string name="voice_monster">Monster</string>
-    <string name="voice_male_deep">Deep male</string>
-    <string name="voice_male">Male</string>
-    <string name="voice_female">Female</string>
-    <string name="voice_female_soft">Soft female</string>
-    <string name="voice_child">Child</string>
-    <string name="voice_child_very">Young child</string>
-    <string name="value_percent">%1$d%%</string>
-
-    <string name="lock">Lock touch</string>
-    <string name="unlock">Unlock</string>
-    <string name="aspect">Aspect ratio</string>
-    <string name="aspect_fit">Fit</string>
-    <string name="aspect_fill">Fill</string>
-    <string name="aspect_stretch">Stretch</string>
-    <string name="aspect_43">4:3 display</string>
-    <string name="drawer_video_audio">Play as audio in background</string>
-    <string name="ab_pick_b">A set at %1$s — tap again to set point B</string>
-    <string name="rotate">Orientation</string>
-    <string name="rotate_auto">Auto</string>
-    <string name="rotate_portrait">Portrait</string>
-    <string name="rotate_landscape">Landscape</string>
-    <string name="pip">Picture-in-picture</string>
-
-    <string name="subtitle">Subtitles</string>
-    <string name="subtitle_load">Open subtitle file…</string>
-    <string name="subtitle_delay">Subtitle timing</string>
-    <string name="subtitle_delay_reset">Reset</string>
-    <string name="subtitle_style">Subtitle style</string>
-    <string name="subtitle_size">Font size</string>
-    <string name="subtitle_color">Text color</string>
-    <string name="subtitle_outline_size">Outline size</string>
-    <string name="subtitle_outline_color">Outline color</string>
-    <string name="subtitle_online">Download subtitles online…</string>
-    <string name="sub_online_title">Online subtitles</string>
-    <string name="sub_online_query_hint">Movie or series title</string>
-    <string name="sub_online_search">Search</string>
-    <string name="sub_online_refresh">Refresh results from the server</string>
-    <string name="sub_online_none">No matching subtitles. Edit the title and search again.</string>
-    <string name="sub_online_unnamed">Unnamed release</string>
-    <string name="sub_online_hash_match">Exact file match</string>
-    <string name="sub_online_pick_folder">Pick the video\'s folder once to save subtitles beside it</string>
-    <string name="sub_online_saved_beside">Saved next to the video: %1$s</string>
-    <string name="sub_online_saved_downloads">Saved in Downloads/Subtitles: %1$s</string>
-    <string name="sub_online_saved_cache">Attached temporarily (could not save permanently): %1$s</string>
-    <string name="sub_online_err_not_configured">Set the server address in Settings → Online subtitles</string>
-    <string name="sub_online_err_unauthorized">Wrong access token. Check Settings.</string>
-    <string name="sub_online_err_rate">Too many requests. Wait a moment and retry.</string>
-    <string name="sub_online_err_quota">The server\'s daily download quota is used up. Try later.</string>
-    <string name="sub_online_err_network">Could not reach the server. Check your connection (it may need ~1 min to wake up).</string>
-
-    <string name="sub_online_err_too_large">The file exceeds the 5MB limit — try a smaller one.</string>
-    <string name="sub_online_err_server">Server error. Please retry.</string>
-    <string name="subtitle_ignore_embedded">Ignore embedded styling</string>
-
-
-    <string name="sub_online_hi">Hearing impaired</string>
-    <string name="hz_value">%1$d Hz</string>
-    <string name="ab_point_a">A</string>
-    <string name="ab_repeat">A-B</string>
-
-    <string name="ab_range">A %1$s \u2192 B %2$s</string>
-    <string name="track_channels">%1$d ch</string>
-    <string name="track_sample_rate">%1$s kHz</string>
-    <string name="delay_seconds">%1$ss</string>
-    <string name="online_badge_hash">\u2713 %1$s</string>
-    <string name="online_badge_rating">\u2605 %1$s</string>
-    <string name="online_badge_downloads">\u2b07 %1$d</string>
-
-    <string name="sub_server_saved_invalid">URL not saved: invalid format</string>
-
-
-    <string name="audio_track">Audio track</string>
-    <string name="audio_track_none">No other audio tracks</string>
-
-
-    <string name="settings_pref_sub_lang">Preferred subtitle language</string>
-    <string name="settings_pref_sub_lang_desc">Embedded subtitle tracks in this language are selected automatically when available</string>
-    <string name="settings_pref_sub_none">No preference</string>
-    <string name="settings_lang_ar">العربية</string>
-    <string name="settings_lang_en">English</string>
-
-
-    <string name="settings_send_hash">Send file fingerprint for exact matching</string>
-    <string name="settings_send_hash_desc">Sends a 16-hex-digit fingerprint to the server for exact matching — disable it if you prefer not to</string>
-
 
     <string name="prefs_import_failed">Saved video settings could not be restored — defaults may be shown. It will be retried the next time the app starts</string>
     <string name="scan_partial">Some library sources could not be scanned — results may be incomplete</string>
-
-    <string name="history_empty">No history yet</string>
-    <string name="history_clear_title">Clear history</string>
-    <string name="history_clear_text">The entire playback history (saved positions and play counts) will be deleted. This cannot be undone.</string>
-    <string name="history_cleared">History cleared</string>
-
-    <string name="settings_general">General</string>
-    <string name="settings_edit">Edit</string>
-    <string name="settings_lang">Language</string>
-
-    <string name="settings_lang_system">System</string>
-
-    <string name="progress_state_fmt">%1$s of %2$s</string>
-    <string name="settings_default_speed">Default speed</string>
-    <string name="audio_options">Audio options</string>
 
     <string name="error_title">Playback failed</string>
     <string name="error_format">Unsupported format or corrupted file</string>
@@ -244,65 +53,11 @@
         <string name="unsupported_file">"%1$s" does not look like a supported media file — its content could not be verified</string>
 <string name="error_access">Cannot access the file — permission may have been revoked</string>
     <string name="ok">OK</string>
-    <string name="cancel">Cancel</string>
 
-
-    <string name="transcode_channel_name">Media conversion</string>
-    <string name="transcode_channel_desc">Progress of converting unsupported audio to playable AAC</string>
-    <string name="transcode_notification_title">Preparing file for playback…</string>
-    <string name="transcode_no_space">Not enough free space to convert — free up some space and try again</string>
-    <string name="delete">Delete</string>
-    <string name="save">Save</string>
-    <string name="menu">Menu</string>
     <string name="transcode_running">Converting unsupported audio for playback…</string>
-    <string name="transcode_failed">Failed to convert the file</string>
 
-    <string name="transcode_cancelled">Conversion cancelled</string>
-    <string name="transcode_reason_timeout">The conversion took too long and was stopped</string>
-    <string name="transcode_reason_fgs_not_allowed">The system blocked starting the conversion from the background — open the app and try again</string>
-    <string name="transcode_reason_io">Could not read the file or write the conversion result</string>
-    <string name="transcode_reason_decode">Could not decode the file contents</string>
-    <string name="transcode_reason_encode">Could not encode the audio into a playable format</string>
-    <string name="transcode_reason_processing">A media track could not be processed during conversion</string>
-    <string name="transcode_reason_write">Could not write the output file</string>
-    <string name="settings_hold_speed">Long-press speed</string>
-
-    <string name="value_multiplier">×%s</string>
-    <string name="value_multiplier_suffix">%s×</string>
-    <string name="subtitle_delay_minus">−0.5</string>
-        <string name="subtitle_delay_minus_fine">−0.1</string>
-    <string name="subtitle_delay_plus_fine">+0.1</string>
-    <string name="subtitle_delay_plus">+0.5</string>
-    <string name="subtitle_delay_value_fmt">%+.1fs</string>
-    <string name="speed_sheet_title">Playback speed ×%s</string>
-    <string name="sub_server_url_example">https://example.onrender.com</string>
-    <string name="settings_hold_speed_desc">Press and hold the right side of the screen to fast-forward, or the left side to rewind, at this speed</string>
-    <string name="subtitle_load_failed">Could not open the subtitle file</string>
-    <string name="sub_server_section">Online subtitles</string>
-    <string name="sub_server_desc">Paste the subtitle server URL and the secret token (X-App-Token) used by "Download subtitles online". Only https is accepted.</string>
-    <string name="sub_server_url">Server URL</string>
-    <string name="sub_server_token">Secret token</string>
-    <string name="sub_server_https_only">Invalid URL: must start with https://</string>
-    <string name="sub_server_show">Show</string>
-    <string name="sub_server_hide">Hide</string>
-    <string name="sub_server_save">Save</string>
-    <string name="sub_server_clear">Clear</string>
-    <string name="sub_server_saved">Server settings saved</string>
-    <string name="sub_server_token_not_saved">Token not saved: secure encryption unavailable on this device</string>
-    <string name="sub_server_token_kept">Token saved — leave empty to keep it</string>
-
-    <string name="sub_server_token_host_changed">Server host changed — re-enter the secret token for the new server</string>
-
-    <string name="sub_online_bad_content">Downloaded content is not a valid subtitle file (perhaps an archive or web page)</string>
-
-    <string name="selected_count">%1$d selected</string>
-    <string name="action_select">Select</string>
-    <string name="select_all">Select all</string>
-    <string name="clear_selection">Clear selection</string>
     <string name="delete_many_title">Delete %1$d files?</string>
     <string name="delete_many_text">The selected files (and every file inside selected folders) will be permanently deleted from the device. This cannot be undone.</string>
-    <string name="selection_empty">No files in the selection</string>
     <string name="list_separator">", "</string>
-
 
 </resources>

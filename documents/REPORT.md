@@ -1,7 +1,7 @@
 # fs_media — Report
 
 Current phase: **Fix-prompts phase, L2 VERIFIED by module runs**.
-Phase revision: source `1.8.3`, test package `9` (build-file hashes unchanged).
+Phase revision: source `1.8.4` (versionCode 4100), test package `11`.
 Debug/release APK builds were not run in this phase.
 
 ## What is true now
@@ -50,6 +50,7 @@ Debug/release APK builds were not run in this phase.
 
 ## What is NOT true or unverified
 
+- The 2026-12-26 subtitle-sheet and dead-code changes are IMPLEMENTED only: no Gradle compile or tests (V-67); PiP sizing needs a device check.
 - L3/L4 runtime and device behavior are NOT RUN (no emulator/device); L5
   release build is NOT RUN. The debug APK (V-43) was not installed or run on a
   device.

@@ -41,6 +41,33 @@ class PlaybackParamsAuthorityTest {
             )
         )
 
+    private fun audioItem(id: String): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setExtras(Bundle().apply { putInt(EXTRA_MEDIA_TYPE, 0) })
+                    .build()
+            )
+            .build()
+
+    @Test
+    fun `audio track does not inherit the previous speed`() {
+        val player = playerWith(audioItem("a1"), speed = 1.5f)
+        PlaybackParamsAuthority(player).onItemTransition(isVideo = false, declaredSpeed = null)
+        assertEquals(1f, player.playbackParameters.speed)
+    }
+
+    @Test
+    fun `saved audio speed applies only to its own track`() {
+        val player = playerWith(audioItem("a2"), speed = 1f)
+        val authority = PlaybackParamsAuthority(player)
+        authority.onSavedAudioSpeed("other", 2f)
+        assertEquals(1f, player.playbackParameters.speed)
+        authority.onSavedAudioSpeed("a2", 1.25f)
+        assertEquals(1.25f, player.playbackParameters.speed)
+    }
+
     @Test
     fun `next item transition retains the active queue speed`() {
         val player = playerWith(videoItem("k1"), speed = 1.5f)

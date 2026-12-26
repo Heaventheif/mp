@@ -34,7 +34,7 @@ fun SpeedSheet(
     current: Float,
     durationMs: Long = 0L,
     onSpeed: (Float) -> Unit,
-    onSetDefault: (Float) -> Unit,
+    onSetDefault: ((Float) -> Unit)?,
     onDismiss: () -> Unit
 ) {
     var customText by remember { mutableStateOf("") }
@@ -96,8 +96,10 @@ fun SpeedSheet(
 
             Spacer(Modifier.size(4.dp))
             TextButton(onClick = { onSpeed(1f) }) { Text(stringResource(R.string.speed_reset)) }
-            TextButton(onClick = { onSetDefault(current) }) {
-                Text(stringResource(R.string.settings_default_speed))
+            if (onSetDefault != null) {
+                TextButton(onClick = { onSetDefault(current) }) {
+                    Text(stringResource(R.string.settings_default_speed))
+                }
             }
             if (durationMs > 0) {
                 Text(

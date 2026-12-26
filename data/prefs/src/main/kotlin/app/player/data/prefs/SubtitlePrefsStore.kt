@@ -22,9 +22,6 @@ class SubtitlePrefsStore(
         val subColor = androidx.datastore.preferences.core.intPreferencesKey("sub_color")
         val subOutlineSize = floatPreferencesKey("sub_outline_size")
         val subOutlineColor = androidx.datastore.preferences.core.intPreferencesKey("sub_outline_color")
-        val subMargin = floatPreferencesKey("sub_margin")
-        val subIgnoreEmbedded = androidx.datastore.preferences.core.booleanPreferencesKey("sub_ignore_embedded")
-        val subBackgroundOpacity = floatPreferencesKey("sub_background_opacity")
         val subLang = stringPreferencesKey("preferred_sub_lang")
         val globalSubDelayUs = longPreferencesKey("global_sub_delay_us")
         val lastSubBottom = floatPreferencesKey("last_sub_bottom")
@@ -35,13 +32,10 @@ class SubtitlePrefsStore(
 
     override val subtitleStyle: Flow<SubtitleStyle> = ds.data.map { p ->
         SubtitleStyle(
-            sizeFraction = p[K.subSize] ?: 0.0553f,
+            sizeFraction = p[K.subSize] ?: SubtitleStyle.DEFAULT_SIZE,
             textColor = p[K.subColor] ?: 0xFFFFFFFF.toInt(),
-            outlineFraction = p[K.subOutlineSize] ?: 0.008f,
-            outlineColor = p[K.subOutlineColor] ?: 0xFF000000.toInt(),
-            bottomMarginFraction = p[K.subMargin] ?: 0.08f,
-            ignoreEmbedded = p[K.subIgnoreEmbedded] ?: false,
-            backgroundOpacity = p[K.subBackgroundOpacity] ?: 0f
+            outlineFraction = p[K.subOutlineSize] ?: SubtitleStyle.DEFAULT_OUTLINE,
+            outlineColor = p[K.subOutlineColor] ?: 0xFF000000.toInt()
         )
     }.distinctUntilChanged()
 
@@ -51,9 +45,6 @@ class SubtitlePrefsStore(
             it[K.subColor] = style.textColor
             it[K.subOutlineSize] = style.outlineFraction
             it[K.subOutlineColor] = style.outlineColor
-            it[K.subMargin] = style.bottomMarginFraction
-            it[K.subIgnoreEmbedded] = style.ignoreEmbedded
-            it[K.subBackgroundOpacity] = style.backgroundOpacity
         }
     }
 

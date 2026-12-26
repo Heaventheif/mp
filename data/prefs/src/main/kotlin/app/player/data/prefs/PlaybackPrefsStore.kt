@@ -10,6 +10,7 @@ import app.player.core.model.RepeatMode
 import app.player.domain.PlaybackSettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class PlaybackPrefsStore(
@@ -24,9 +25,17 @@ class PlaybackPrefsStore(
         val videoBackgroundAudio = booleanPreferencesKey("video_background_audio")
         val sessionContext = stringPreferencesKey("session_context")
         val sessionMediaKey = stringPreferencesKey("session_media_key")
+        val audioSpeedsReset = booleanPreferencesKey("audio_speeds_reset_v1")
     }
 
     private val ds get() = context.settingsDataStore
+
+    /** Runs [reset] once; the flag is stored only after it succeeds. */
+    suspend fun resetAudioSpeedsOnce(reset: suspend () -> Unit) {
+        if (ds.data.first()[K.audioSpeedsReset] == true) return
+        reset()
+        ds.edit { it[K.audioSpeedsReset] = true }
+    }
 
     override val defaultSpeed: Flow<Float> =
         ds.data.map { it[K.defaultSpeed] ?: 1f }.distinctUntilChanged()

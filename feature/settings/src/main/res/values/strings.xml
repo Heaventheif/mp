@@ -20,7 +20,7 @@
     <string name="settings_storage">التخزين</string>
     <string name="settings_video_audio_desc">متابعة الصوت عند مغادرة شاشة الفيديو</string>
     <string name="settings_video_audio">تشغيل صوت الفيديو في الخلفية</string>
-    <string name="settings_default_speed_desc">سرعة التشغيل الافتراضية عند بدء ملف جديد</string>
+    <string name="settings_default_speed_desc">سرعة التشغيل عند بدء فيديو جديد (الأغاني تبدأ بـ ×1 وتُحفظ سرعة كل أغنية على حدة)</string>
     <string name="settings_playback">التشغيل</string>
     <string name="settings">الإعدادات</string>
     <string name="settings_edit">تعديل</string>

@@ -2,7 +2,6 @@ package app.player.data.prefs.persistence
 
 import app.player.core.log.AppLogger
 import app.player.core.model.VideoPrefs
-import app.player.core.suspendCatching
 import app.player.domain.VideoPreferencesRepository
 import app.player.domain.VideoPrefsPersistence
 import kotlinx.coroutines.CancellationException

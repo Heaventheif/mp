@@ -574,9 +574,6 @@ class PlayerConnection(
         return false
     }
 
-    fun externalSubtitleTextAt(posMs: Long): String? =
-        subtitles.activeExternalTextAt(posMs)
-
     /** Simultaneous external cues as separate entries so each keeps its own {\anN}. */
     fun externalSubtitleEntriesAt(posMs: Long): List<String> =
         subtitles.activeExternalEntriesAt(posMs)
