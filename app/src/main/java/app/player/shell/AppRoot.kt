@@ -92,8 +92,11 @@ fun AppRoot(
     )
 
     val isConnected by conn.isConnected.collectAsStateWithLifecycle()
+    // The launch job outlives this effect, so a newer request must cancel it.
+    val externalPlayJob = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
     LaunchedEffect(externalPlay.value, isConnected) {
         val request = externalPlay.value ?: return@LaunchedEffect
+        externalPlayJob[0]?.cancel()
 
         val playable = when (val result = request.result) {
 
@@ -148,6 +151,7 @@ fun AppRoot(
                 conn.playSingle(request.uri, request.name, playable.type.code)
             }
         } ?: return@LaunchedEffect
+        externalPlayJob[0] = job
         job.join()
         // Keep the request pending while disconnected or when the job was
         // cancelled (connection torn down / activity recreating — a later

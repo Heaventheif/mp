@@ -100,6 +100,7 @@ fun rememberMediaItemActionsState(
     val deleteManyRestored = remember { mutableStateOf(false) }
     val pendingDeleteManyKeys = rememberSaveable { mutableStateOf<String?>(null) }
     val pendingDeleteManyResumeKeys = rememberSaveable { mutableStateOf<String?>(null) }
+    val pendingDeleteManySafKeys = rememberSaveable { mutableStateOf<String?>(null) }
     val deletePathHint = rememberSaveable { mutableStateOf<String?>(null) }
     val deleteHiddenCopies = rememberSaveable { mutableStateOf(false) }
     val deleteManyHiddenCopies = rememberSaveable { mutableStateOf(false) }
@@ -156,7 +157,8 @@ fun rememberMediaItemActionsState(
                 deleteTarget, renameTarget, pendingDeleteKey, pendingRenameKey,
                 pendingRenameName, retryRenameKey, retryRenameName,
                 deleteManyTarget, pendingDeleteManyKeys, pendingDeleteManyResumeKeys,
-                deletePathHint, deleteHiddenCopies, deleteManyHiddenCopies
+                deletePathHint, deleteHiddenCopies, deleteManyHiddenCopies,
+                pendingDeleteManySafKeys
             )
         )
     }

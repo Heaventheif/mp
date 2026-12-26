@@ -69,6 +69,7 @@ class MutationRecoveryTest {
         removedSubtitleKeys.clear()
         videoPrefs.renamedKeys.clear()
         videoPrefs.renameEffectKeys.clear()
+        videoPrefs.failNextRenameEffects = false
     }
 
     @After
@@ -182,6 +183,19 @@ class MutationRecoveryTest {
         assertNotNull(db.mediaDao().byKey(oldKey))
     }
 
+    @Test
+    fun `in-place MediaStore rename with the same key clears the stuck journal`() = runTest {
+        val key = "content://media/1"
+        // MediaStore API 29+ keeps the key on rename; a scan already set the final name.
+        db.mediaDao().upsert(row(key, name = "new-name.mkv"))
+        PendingRenameStore(journal).write(oldKey = key, newKey = null, finalName = "new-name.mkv")
+
+        mutations().recoverPendingRename()
+
+        assertNotNull(db.mediaDao().byKey(key))
+        assertNull(PendingRenameStore(journal).read())
+    }
+
     // ---------------------------------------------------------- case C (file gone)
 
     @Test
@@ -264,6 +278,25 @@ class MutationRecoveryTest {
         assertNull(db.mediaDao().byKey(oldKey))
         assertNotNull(db.mediaDao().byKey(result.getOrThrow().key))
         assertEquals(11_000L, db.playbackStateDao().byKey(result.getOrThrow().key)?.positionMs)
+        assertNull(PendingRenameStore(journal).read())
+    }
+
+    @Test
+    fun `failed durable subtitle effect keeps journal and recovery retries it`() = runTest {
+        val oldKey = "content://media/old"
+        db.mediaDao().upsert(row(oldKey, name = "old-name.mkv"))
+        videoPrefs.failNextRenameEffects = true
+
+        val result = mutations().rename(db.mediaDao().byKey(oldKey)!!, "renamed")
+
+        assertTrue(result.isSuccess)
+        val newKey = result.getOrThrow().key
+        assertNotNull("journal must survive a failed durable effect", PendingRenameStore(journal).read())
+        assertTrue(videoPrefs.renameEffectKeys.isEmpty())
+
+        // Next recovery reaches the recorded-newKey branch and retries the effect.
+        mutations().recoverPendingRename()
+        assertTrue(videoPrefs.renameEffectKeys.contains(oldKey to newKey))
         assertNull(PendingRenameStore(journal).read())
     }
 
@@ -887,7 +920,15 @@ private class FakeVideoPrefsRepo : VideoPreferencesRepository {
         renamedKeys += oldKey to newKey
     }
     val renameEffectKeys = mutableListOf<Pair<String, String>>()
+
+    /** One-shot failure injection for the next renameKeyEffects call. */
+    var failNextRenameEffects: Boolean = false
+
     override suspend fun renameKeyEffects(oldKey: String, newKey: String) {
+        if (failNextRenameEffects) {
+            failNextRenameEffects = false
+            throw IllegalStateException("injected durable effect failure")
+        }
         renameEffectKeys += oldKey to newKey
     }
     override suspend fun cleanupOrphans() {}

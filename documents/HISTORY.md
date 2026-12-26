@@ -125,3 +125,5 @@ Closed-issue archive:
   (V-30). NextLib Media3 1.5.1 vs 1.11.1 ABI risk remains UNCONFIRMED (RISK-9).
 - Open after this phase: BUG-21 (transcode fallback decoders), BUG-22 (retry
   banner), RISK-9, RISK-10, visual P2/P3 features, L3/L4/L5 not run.
+
+- 2026-12-26 RISK-2 (license texts): bundled `res/raw` texts had not been diffed upstream; compared and no change needed (only formatting and one SPDX URL variant differ) (V-57).

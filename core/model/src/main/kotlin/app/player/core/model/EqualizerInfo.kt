@@ -6,7 +6,7 @@ package app.player.core.model
  * recomposition and hide the contract.
  */
 data class EqualizerInfo(
-    // Band center frequencies in kHz; null while the Equalizer is not attached yet.
+    // Band center frequencies in Hz; null while the Equalizer is not attached yet.
     val freqs: List<Float>? = null,
     val rangeMin: Int = 0,
     val rangeMax: Int = 0,

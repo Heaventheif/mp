@@ -210,6 +210,8 @@ class SubtitleApi(
 
                 throw e
             } catch (e: IOException) {
+                // An abort caused by cancellation must surface as cancellation.
+                coroutineContext.ensureActive()
                 lastErr = e
             }
         }
@@ -278,6 +280,7 @@ class SubtitleApi(
                         return@repeat
                     }
                 }
+                if (loc == null) throw IOException("http_$code without Location")
                 throw IOException("cross-origin redirect blocked")
             }
 

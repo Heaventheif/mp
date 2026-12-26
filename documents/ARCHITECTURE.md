@@ -48,12 +48,15 @@ this records the deliberate deviations and binding decisions the phase introduce
 
 ## Test-package binding
 
-- `Tests/manifest.json` `packageVersion` 7; modules 13 (incl.
-  `feature/player-video`); hashes updated for `app/build.gradle.kts` and
-  `feature/settings/build.gradle.kts` (the latter gained `:domain:library`,
-  allowed by ALLOWED["feature"] = domain/core).
-- Runner configs: `feature/player-video` JUnit-only; `data/prefs` gained
-  Robolectric + androidx test core for the DiskCacheManager test.
+- `Tests/manifest.json` `packageVersion` 10; modules 13 (incl.
+  `feature/player-video`); all build-file hashes matched at binding time.
+- Runner configs: `feature/player-video` uses coroutines.test, Robolectric,
+  androidx test core and Android resources (partial-access and online-subtitle
+  tests); `data/prefs` uses Robolectric + androidx test core for the
+  DiskCacheManager test; `app` uses Robolectric.
+- Every overlaid module build file gets a test-JVM cap of `maxHeapSize = "768m"`
+  (sandbox memory limit). Two source build files declare `1536m`; the runner's
+  trailing 768m cap is the effective value and is intentional.
 
 ## Binding decisions (remediation phase)
 

@@ -25,4 +25,6 @@
     <string name="sort_name">الاسم</string>
     <string name="sort_size">الحجم</string>
     <string name="volume_sd">بطاقة SD</string>
+    <string name="partial_video_access">الوصول إلى الفيديوهات محدود بالفيديوهات التي اخترتها فقط.</string>
+    <string name="reselect_videos">إعادة اختيار الفيديوهات</string>
 </resources>

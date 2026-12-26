@@ -417,3 +417,49 @@ class ExternalSubtitleCasePreservationTest {
         assertEquals("styled plain", out[0].text)
     }
 }
+
+/** 9: combined ASS override blocks keep their tags and vector drawings are dropped. */
+class ExternalSubtitleAssOverridesTest {
+
+    private fun ass(text: String): String {
+        val raw = """
+            [Events]
+            Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+            Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,$text
+        """.trimIndent()
+        val out = ExternalSubtitle.parse(raw)
+        return out.firstOrNull()?.text ?: ""
+    }
+
+    @Test
+    fun `combined an and italic block keeps both`() {
+        assertEquals("{\\an8}<i>Sign</i>", ass("{\\an8\\i1}Sign{\\i0}"))
+    }
+
+    @Test
+    fun `combined italic and bold block keeps both`() {
+        assertEquals("<i><b>Both</b></i>", ass("{\\i1\\b1}Both{\\b0\\i0}"))
+    }
+
+    @Test
+    fun `underline maps to u tags`() {
+        assertEquals("<u>Under</u>", ass("{\\u1}Under{\\u0}"))
+    }
+
+    @Test
+    fun `vector drawing data is discarded until p0`() {
+        assertEquals("Hi!", ass("Hi{\\p1}m 0 0 l 100 0{\\p0}!"))
+        assertEquals("", ass("{\\p1}m 0 0 l 100 0"))
+    }
+
+    @Test
+    fun `pos pbo bord blur and weighted bold are not confused with p or b tags`() {
+        assertEquals("Text", ass("{\\pos(10,20)\\pbo5\\bord2\\blur1\\fs20\\b700}Text"))
+    }
+
+    @Test
+    fun `vtt cue identifier starting with a keyword is kept`() {
+        val vtt = "WEBVTT\n\nNotebook\n00:00:01.000 --> 00:00:02.000\nHello\n\nNOTE hidden\n00:00:03.000 --> 00:00:04.000\nNo\n"
+        assertEquals(listOf("Hello"), ExternalSubtitle.parse(vtt).map { it.text })
+    }
+}

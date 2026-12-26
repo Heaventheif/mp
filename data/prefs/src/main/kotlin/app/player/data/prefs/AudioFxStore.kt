@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.player.core.model.AudioFxPresets
 import app.player.core.model.AudioFxState
+import app.player.core.model.PREAMP_MAX_MB
 import app.player.core.model.Pitch
 import app.player.core.model.VoicePresets
 import app.player.domain.AudioFxRepository
@@ -141,8 +142,5 @@ internal constructor(
     companion object {
 
         const val MANUAL_PITCH_DEBOUNCE_MS = 180L
-
-        /** LoudnessEnhancer gain ceiling, ~+6 dB (about 2x). */
-        const val PREAMP_MAX_MB = 6000
     }
 }

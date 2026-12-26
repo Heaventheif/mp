@@ -3,13 +3,23 @@ package app.player.shell
 import androidx.compose.runtime.mutableStateOf
 import app.player.R
 import app.player.core.ConsentRequest
+import app.player.core.android.AndroidConsentRequest
+import android.app.Activity
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.test.core.app.ApplicationProvider
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import app.player.core.model.MediaSource
 import app.player.core.model.MediaType
 import app.player.core.model.UiMedia
 import app.player.domain.MediaActions
 import app.player.domain.MediaFileGateway
 import app.player.domain.usecase.DeleteMediaUseCase
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CyclicBarrier
+import org.junit.Assert.assertTrue
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -31,6 +41,8 @@ import org.junit.Test
  * Mass-delete single-flight: concurrent confirmations must start one batch,
  * and the guard must reset after the batch completes.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class MediaActionsCoordinatorTest {
 
     private val messages = java.util.concurrent.CopyOnWriteArrayList<Int>()
@@ -266,6 +278,68 @@ class MediaActionsCoordinatorTest {
             listOf(weirdKey, "other"),
             decodeMediaKeys(encodeMediaKeys(listOf(item, media("other"))))
         )
+    }
+
+    @Test
+    fun `cancelled bulk consent deletes no SAF file and releases the lock`() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val sender = PendingIntent.getActivity(
+            app, 0, Intent(), PendingIntent.FLAG_IMMUTABLE
+        ).intentSender
+        val fake = object : MediaActions {
+            val deleted = CopyOnWriteArrayList<String>()
+            override suspend fun deleteMany(entities: List<UiMedia>) =
+                MediaActions.DeleteManyOutcome(
+                    doneKeys = emptyList(),
+                    consent = MediaActions.DeleteManyOutcome.Consent(
+                        AndroidConsentRequest(sender),
+                        entities.filter { it.source == MediaSource.MEDIA_STORE }.map { it.key }
+                    ),
+                    failedCount = 0,
+                    pendingKeys = emptyList(),
+                    deferredSafKeys = entities.filter { it.source == MediaSource.SAF }.map { it.key }
+                )
+
+            override suspend fun delete(entity: UiMedia): MediaActions.DeleteOutcome {
+                deleted += entity.key
+                return MediaActions.DeleteOutcome.Done
+            }
+
+            override suspend fun rename(entity: UiMedia, newName: String, isRetry: Boolean) =
+                MediaActions.RenameOutcome.Failed
+        }
+        val state = uiState()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        noConsentScopes += scope
+        val coord = MediaActionsCoordinator(
+            deleteMedia = DeleteMediaUseCase(FakeMediaFileGateway()),
+            mediaActions = fake,
+            removeQueuedItem = {},
+            onItemRenamed = { _, _ -> },
+            scope = scope,
+            showMessageRes = { res, _ -> messages += res },
+            requestDeleteConsent = { _ -> },
+            requestWriteConsent = { _ -> },
+            launchShareChooser = { _, _ -> },
+            shareChooserTitle = { "" },
+            state = state,
+            sdkInt = 34
+        )
+        val safItem = media("saf-1").copy(source = MediaSource.SAF, uri = "content://tree/saf-1")
+        val mediaItem = media("media-1")
+        coord.performDeleteMany(listOf(safItem, mediaItem))
+        awaitCondition { state.pendingDeleteManySafKeys.value != null }
+        assertTrue(fake.deleted.isEmpty())
+        coord.onDeleteConsentResult(Activity.RESULT_CANCELED)
+        awaitCondition { messages.isNotEmpty() }
+        assertEquals(listOf(R.string.delete_cancelled), messages.toList())
+        assertTrue("no SAF file may be deleted after a cancelled consent", fake.deleted.isEmpty())
+        assertNull(state.pendingDeleteManySafKeys.value)
+        assertNull(state.pendingDeleteManyKeys.value)
+        // Lock released: a new batch is accepted.
+        coord.performDeleteMany(listOf(safItem, mediaItem))
+        awaitCondition { state.pendingDeleteManySafKeys.value != null }
+        assertTrue(fake.deleted.isEmpty())
     }
 
     private companion object {

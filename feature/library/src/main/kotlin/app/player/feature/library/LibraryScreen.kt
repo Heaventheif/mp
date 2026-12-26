@@ -234,6 +234,8 @@ fun LibraryScreen(
             asc = asc,
             scanning = scanning,
             permissionGranted = shell.permissionGranted,
+            partialVideoAccess = shell.partialVideoAccess,
+            onReselectVideos = shell.onReselectVideos,
             onRegrant = shell.onRegrant,
             onMenu = shell.onMenu,
             onSort = { field, newAsc ->

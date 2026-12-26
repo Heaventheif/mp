@@ -11,7 +11,10 @@ import app.player.core.android.SaveResult
 
 interface OnlineSubtitleGate {
 
-    suspend fun collectMetadata(uri: Uri, fallbackName: String, entity: UiMedia?): VideoMetadata?
+    suspend fun collectMetadata(
+        uri: Uri, fallbackName: String, entity: UiMedia?,
+        includeHash: Boolean = true
+    ): VideoMetadata?
 
     suspend fun searchSubtitles(
         filename: String, query: String, meta: VideoMetadata?, refresh: Boolean,

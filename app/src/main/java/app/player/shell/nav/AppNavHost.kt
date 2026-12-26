@@ -139,7 +139,7 @@ fun AppNavHost(
             AppDrawer(current = screen, onSelect = { selected ->
 
                 if (screen is Screen.VideoPlayer && videoBackgroundAudio == false) conn.stopPlayback()
-                backStack.openRoot(selected)
+                backStack.selectDrawerDestination(selected)
                 if (selected is Screen.AudioLibrary) {
 
                     deps.appScope.launch { deps.rootHost.setLastSection("audio") }
@@ -191,11 +191,15 @@ fun AppNavHost(
                             Screen.VideoLibrary -> permissions.videoPermGranted
                             else -> null
                         }
-                        val shell = remember(actions, deps, permissions, openDrawer, messages, permissionGranted) { NavShell(
+                        val showPartialAccess =
+                            screen == Screen.VideoLibrary && permissions.partialVideoAccess
+                        val shell = remember(actions, deps, permissions, openDrawer, messages, permissionGranted, showPartialAccess) { NavShell(
                             conn = conn,
                             backStack = backStack,
                             permissionGranted = permissionGranted,
                             onRegrant = { permissions.requestPermissions() },
+                            partialVideoAccess = showPartialAccess,
+                            onReselectVideos = { permissions.reselectVideos() },
                             onMenu = openDrawer,
                             onMessage = { messages.showMessage(it) },
 

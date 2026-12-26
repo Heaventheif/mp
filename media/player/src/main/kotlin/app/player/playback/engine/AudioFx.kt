@@ -10,6 +10,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import app.player.core.model.AudioFxPresets
 import app.player.core.model.AudioFxState
+import app.player.core.model.PREAMP_MAX_MB
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -108,11 +109,7 @@ class AudioFx(
         // Master bypass: voice params and every audio effect are disabled when off.
         val voice = if (isVideo || !s.enabled) null else s.voiceParams()
         // Push the matching pitch in the same step so voice and pitch stay paired.
-        if (isVideo) {
-            player.pitchProcessor.setVoiceParams(voice)
-        } else {
-            player.pitchProcessor.setVoiceAndPitch(voice, s.effectivePitch)
-        }
+        player.pitchProcessor.setVoiceAndPitch(voice, if (isVideo) 1f else s.effectivePitch)
 
         eq?.let { e ->
             suspendCatching {
@@ -152,10 +149,6 @@ class AudioFx(
         }
 
         if (stateKnown) onActiveChanged(s.isActiveFor(isVideo))
-    }
-
-    private companion object {
-        const val PREAMP_MAX_MB = 6000
     }
 
     private fun computeBandLevels(e: Equalizer, s: AudioFxState): IntArray {

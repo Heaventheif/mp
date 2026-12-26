@@ -552,6 +552,10 @@ private fun SubServerSection(vm: SettingsViewModel, onMessage: (Int) -> Unit) {
             { Text(stringResource(R.string.sub_server_token_kept)) }
         } else null,
         singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+            autoCorrectEnabled = false
+        ),
         visualTransformation = if (tokenVisible)
             androidx.compose.ui.text.input.VisualTransformation.None
         else androidx.compose.ui.text.input.PasswordVisualTransformation(),
@@ -575,7 +579,7 @@ private fun SubServerSection(vm: SettingsViewModel, onMessage: (Int) -> Unit) {
             enabled = !urlInvalid,
             onClick = {
                 // Saving an empty URL clears the server: confirm first.
-                if (urlText.isBlank() && (savedUrl != null || hasToken)) {
+                if (urlText.isBlank() && (!savedUrl.isNullOrEmpty() || hasToken)) {
                     confirmClear = true
                 } else {
                     vm.applySubServer(urlText, tokenText.takeIf { it.isNotBlank() })

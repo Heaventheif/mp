@@ -203,3 +203,31 @@ Reminders for future agents. Each entry: the mistake class, the guard to apply.
 - **The source tree must include `gradle/wrapper/gradle-wrapper.jar`.** Without
   it `./gradlew` fails before Gradle starts; generate it with Gradle 9.9.4
   (`wrapper` task in a temp project) and keep only the jar (V-37).
+
+## Fix-prompts phase reminders
+
+- Millibels vs dB: 100 mB = 1 dB; +6 dB is 600 mB, never 6000. Use `PREAMP_MAX_MB` from `:core:model`.
+- `Equalizer.getCenterFreq()` is milliHz; the service already divides by 1000, so the UI gets Hz.
+- Never delete SAF items before a MediaStore consent returns OK; keep in-flight locks latched while consent is pending.
+- Blocking MediaMetadataRetriever probes cannot be timed out with `withTimeoutOrNull` around a child job; use `BlockingProbeRunner` (detached job + capped stuck probes).
+- Do not re-enter `applyPlaybackParameters` synchronously from `onConfigure`; gate native pitch with `nativePitchPending` instead.
+- A `pkill -f` pattern that appears in the same shell command kills the shell; use a bracket pattern such as `KotlinCompile[D]aemon`.
+- On 4 GiB sandboxes kill stale Kotlin/Gradle daemons and run tests with the reduced memory flags; test JVMs are capped at 768m by `run-tests.py`.
+## Lessons from the compared attempt (fs.zip)
+
+- **`kspDebugKotlin` needs metaspace.** With `-XX:MaxMetaspaceSize=320m` the
+  `core:database` KSP step failed with `OutOfMemoryError: Metaspace`; use
+  `-XX:MaxMetaspaceSize=448m` with `-Xmx768m`.
+- **Robolectric custom shadows written in Kotlin `companion object` with
+  `@JvmStatic @Implementation` are not registered.** Use a Java shadow class
+  (e.g. `ShadowFsEnvironment` for `Environment.isExternalStorageManager()`,
+  which throws under Robolectric) or constructor seams in the production class
+  (`deleteRequestFactory`, `safDelete`, `sdkInt`, `uriFactory`).
+- **Inject system calls at the boundary.** MediaStore consent requests and SAF
+  document deletion cannot run on the JVM; constructor lambdas make the delete
+  ordering testable without a device.
+- **Do not edit Tests/ while a run-tests.py run is in flight.** The runner
+  overlays Tests/ onto a temporary copy per run, so new or edited files can
+  land in the next module's copy and cause confusing results.
+- **Zip extraction in this sandbox can lose or set executable bits.** Set
+  `chmod +x gradlew` in the delivered tree.

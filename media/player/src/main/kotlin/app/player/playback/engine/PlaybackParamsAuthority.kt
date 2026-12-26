@@ -11,7 +11,10 @@ class PlaybackParamsAuthority(
     private val isVideo: () -> Boolean = {
         player.currentMediaItem?.mediaMetadata?.extras
             ?.getInt(EXTRA_MEDIA_TYPE) == 1
-    }
+    },
+
+    // Audio only: clears preset formant/EQ bands and sets pitch in one snapshot.
+    private val applyManualVoicePitch: ((Float) -> Unit)? = null
 ) {
 
     @Volatile
@@ -54,6 +57,16 @@ class PlaybackParamsAuthority(
         if (!pitch.isFinite() || pitch <= 0f) return
         audioPitch = pitch
         applyForCurrent()
+    }
+
+    /**
+     * Live pitch drag: switches the processor to manual voice (no preset formant/EQ
+     * bands) together with the new pitch. Video keeps its own voice settings.
+     */
+    fun onManualPitch(pitch: Float) {
+        if (!pitch.isFinite() || pitch <= 0f) return
+        if (!isVideo()) applyManualVoicePitch?.invoke(pitch)
+        onAudioFxPitch(pitch)
     }
 
     private fun applyForCurrent() {

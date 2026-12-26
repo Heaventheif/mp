@@ -48,6 +48,9 @@ class TranscodeRepository(
 
     private val activeWrites: MutableSet<File> = ConcurrentHashMap.newKeySet()
 
+    // Finished outputs the player may still be reading; released on delete.
+    private val finishedOutputs: MutableSet<File> = ConcurrentHashMap.newKeySet()
+
     val outputDir: File
         get() = File(cacheDir(), TranscodeOutput.OUTPUT_DIR_NAME).apply { mkdirs() }
 
@@ -58,11 +61,23 @@ class TranscodeRepository(
     }
 
     override fun finishWrite(file: File) {
+        // Publish before releasing the write so clear() never sees a gap.
+        // Canonical paths make the set match File(uri.path) and listFiles() entries.
+        if (file.exists()) finishedOutputs.add(canonical(file))
         activeWrites.remove(file)
+    }
+
+    private fun canonical(file: File): File = try {
+        file.canonicalFile
+    } catch (e: java.io.IOException) {
+        file.absoluteFile
     }
 
     /** True while [file] is an in-flight transcode output the encoder still owns. */
     fun isActiveWrite(file: File): Boolean = file in activeWrites
+
+    /** True while the Settings cache clear must keep [file]. */
+    fun isProtectedOutput(file: File): Boolean = file in activeWrites || canonical(file) in finishedOutputs
 
     @Synchronized
     override fun updateState(newState: TranscodeState) {
@@ -123,7 +138,10 @@ class TranscodeRepository(
             suspendCatching {
                 val f = File(path)
 
-                if (f.canonicalPath.startsWith(outputDir.canonicalPath + File.separator)) f.delete()
+                if (f.canonicalPath.startsWith(outputDir.canonicalPath + File.separator)) {
+                    f.delete()
+                    finishedOutputs.remove(canonical(f))
+                }
             }.onFailure { log.warn("Transcode", "failed to delete transcode output", it) }
         }
     }
@@ -147,6 +165,7 @@ class TranscodeRepository(
     override fun cleanupAll() {
         outputDir.listFiles()?.forEach { file ->
             if (!activeWrites.contains(file)) {
+                finishedOutputs.remove(canonical(file))
                 suspendCatching { file.delete() }
                     .onFailure { log.warn("Transcode", "failed to clean cached output", it) }
             }

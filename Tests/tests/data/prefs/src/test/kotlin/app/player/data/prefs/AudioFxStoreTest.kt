@@ -242,4 +242,11 @@ class AudioFxStoreTest {
         assertTrue("raw 9f must clamp on read, was ${state.pitch}", state.pitch <= Pitch.MAX + 1e-6f)
         assertEquals(Pitch.MAX, state.pitch)
     }
+
+    @Test
+    fun `stored preamp above the new ceiling is clamped on read`() = runBlocking {
+        val store = newStore()
+        store.set(AudioFxState(preamp = 6000))
+        assertEquals(600, stateNow(store).preamp)
+    }
 }

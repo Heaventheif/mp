@@ -166,7 +166,8 @@ internal class PlayerQueueController(
             c.prepare()
             c.playWhenReady = true
 
-            settings.setSession(contextTag, chosen.key)
+            // Persistence must never turn an already-started play into a failure.
+            persistPlaySession(settings, contextTag, chosen.key, log, "playItems")
 
             // startOver: the service-side tracker only persists positions >= 5 s
             // (computeSavedPosition), so the previous resume position would be
@@ -259,10 +260,13 @@ internal class PlayerQueueController(
                     " isPlaying=" + c.isPlaying + " error=" + c.playerError
             )
 
-            settings.setSession(
+            persistPlaySession(
+                settings,
                 app.player.core.model.PlaybackQueueContext
                     .Single(app.player.core.model.MediaType.fromCode(type), name).encode(),
-                uri.toString()
+                uri.toString(),
+                log,
+                "playSingle"
             )
         }
     }
@@ -371,3 +375,19 @@ internal fun renameQueueOps(
 
 internal fun needsStandaloneRemap(keyChanged: Boolean, sequentialRemapQueued: Boolean): Boolean =
     keyChanged && !sequentialRemapQueued
+
+/**
+ * Persists the play-session tag after a play request is accepted. A failing
+ * write is logged and swallowed: it must never mark an already-started play as
+ * failed. Cancellation still propagates.
+ */
+internal suspend fun persistPlaySession(
+    settings: app.player.domain.PlaybackSettingsRepository,
+    contextTag: String,
+    mediaKey: String?,
+    log: AppLogger = app.player.core.log.NoopAppLogger,
+    label: String = "play"
+) {
+    suspendCatching { settings.setSession(contextTag, mediaKey) }
+        .onFailure { log.warn("PlaybackDiag", "$label: session persist failed", it) }
+}

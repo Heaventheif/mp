@@ -91,6 +91,25 @@ class TranscodeRepositoryTest {
     }
 
     @Test
+    fun `finished output protection matches non-canonical path spellings`() {
+        val r = repo()
+        val out = r.newOutputFile()
+        out.writeBytes(byteArrayOf(1))
+        r.finishWrite(out)
+        val dir = out.parentFile!!
+        val alias = File(dir, "../" + dir.name + "/" + out.name)
+        assertTrue("test setup: alias must differ from the plain path", out.canonicalPath != alias.path)
+        assertTrue(r.isProtectedOutput(out))
+        assertTrue(
+            "cache clear must keep the output for any path spelling: out=" +
+                out.canonicalPath + " alias=" + alias.canonicalPath +
+                " direct=" + r.isProtectedOutput(out),
+            r.isProtectedOutput(alias)
+        )
+        out.delete()
+    }
+
+    @Test
     fun `attempt ids are distinct and increase`() {
         val r = repo()
         val a = r.beginTranscodeAttempt()

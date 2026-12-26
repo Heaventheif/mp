@@ -155,4 +155,66 @@ class PlaybackParamsAuthorityTest {
         assertEquals(false, authority.beginHold(0f))
         assertEquals(1f, player.playbackParameters.speed)
     }
+
+    @Test
+    fun `manual pitch clears voice parameters for audio only`() {
+        val audioItem = MediaItem.Builder().setMediaId("a1").build()
+        val player = FakePlayer.create(
+            mapOf(
+                "currentMediaItem" to audioItem,
+                "playbackParameters" to PlaybackParameters(1f, 1f)
+            )
+        )
+        var applied: Float? = null
+        val authority = PlaybackParamsAuthority(
+            player,
+            isVideo = { false },
+            applyManualVoicePitch = { applied = it }
+        )
+
+        authority.onManualPitch(1.25f)
+
+        assertEquals(1.25f, applied)
+        assertEquals(1.25f, player.playbackParameters.pitch)
+    }
+
+    @Test
+    fun `manual pitch leaves video voice settings untouched`() {
+        val player = playerWith(videoItem("v1"), speed = 1f)
+        var applied: Float? = null
+        val authority = PlaybackParamsAuthority(
+            player,
+            applyManualVoicePitch = { applied = it }
+        )
+
+        authority.onManualPitch(1.25f)
+
+        // Video keeps its voice settings and its pitch stays at 1x.
+        assertEquals(null, applied)
+        assertEquals(1f, player.playbackParameters.pitch)
+    }
+
+    @Test
+    fun `invalid manual pitch is ignored`() {
+        val audioItem = MediaItem.Builder().setMediaId("a2").build()
+        val player = FakePlayer.create(
+            mapOf(
+                "currentMediaItem" to audioItem,
+                "playbackParameters" to PlaybackParameters(1f, 1f)
+            )
+        )
+        var applied: Float? = null
+        val authority = PlaybackParamsAuthority(
+            player,
+            isVideo = { false },
+            applyManualVoicePitch = { applied = it }
+        )
+
+        authority.onManualPitch(Float.NaN)
+        authority.onManualPitch(0f)
+        authority.onManualPitch(-1f)
+
+        assertEquals(null, applied)
+        assertEquals(1f, player.playbackParameters.pitch)
+    }
 }

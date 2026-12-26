@@ -37,7 +37,10 @@ class MediaActionsUiState(
 
     val deletePathHint: MutableState<String?>,
     val deleteHiddenCopies: MutableState<Boolean>,
-    val deleteManyHiddenCopies: MutableState<Boolean>
+    val deleteManyHiddenCopies: MutableState<Boolean>,
+
+    // SAF keys held back until the MediaStore consent dialog returns OK.
+    val pendingDeleteManySafKeys: MutableState<String?> = androidx.compose.runtime.mutableStateOf(null)
 )
 
 class MediaActionsCoordinator internal constructor(
@@ -99,6 +102,7 @@ class MediaActionsCoordinator internal constructor(
     private val retryRenameName get() = state.retryRenameName
     private val pendingDeleteManyKeys get() = state.pendingDeleteManyKeys
     private val pendingDeleteManyResumeKeys get() = state.pendingDeleteManyResumeKeys
+    private val pendingDeleteManySafKeys get() = state.pendingDeleteManySafKeys
 
     // U6: guard against duplicate concurrent deletes (double-tap on the confirm
     // button before recomposition clears the dialog).
@@ -160,11 +164,24 @@ class MediaActionsCoordinator internal constructor(
         renameTarget.value = entity
     }
 
-    fun performDeleteMany(items: List<UiMedia>) {
-        if (items.isEmpty() || !deleteManyInFlight.compareAndSet(false, true)) return
-        scope.launch {
-            try {
-                val outcome = mediaActions.deleteMany(items)
+    fun performDeleteMany(items: List<UiMedia>) = runDeleteMany(items, emptyList())
+
+    /** [carriedSafKeys] are SAF files still waiting for the remaining MediaStore consents. */
+    private fun runDeleteMany(items: List<UiMedia>, carriedSafKeys: List<String>) {
+        if (items.isEmpty() && carriedSafKeys.isEmpty()) return
+        if (!deleteManyInFlight.compareAndSet(false, true)) return
+        scope.launch { runDeleteManyLocked(items, carriedSafKeys) }
+    }
+
+    /** Bulk delete body. The caller already holds deleteManyInFlight. */
+    private suspend fun runDeleteManyLocked(items: List<UiMedia>, carriedSafKeys: List<String>) {
+        if (items.isEmpty() && carriedSafKeys.isEmpty()) {
+            deleteManyInFlight.set(false)
+            return
+        }
+        var consentPending = false
+        try {
+            val outcome = mediaActions.deleteMany(items)
                 outcome.doneKeys.forEach { afterDeleted(it) }
                 var consentUnavailable = false
                 outcome.consent?.let { c ->
@@ -172,24 +189,35 @@ class MediaActionsCoordinator internal constructor(
                         val sender = c.consent.asIntentSender()
                         if (sender != null) {
                             pendingDeleteManyKeys.value = encodeKeyList(c.keys)
-
-                            if (outcome.pendingKeys.isNotEmpty()) {
-                                pendingDeleteManyResumeKeys.value =
-                                    encodeKeyList(outcome.pendingKeys)
+                            pendingDeleteManyResumeKeys.value =
+                                encodeKeyList(outcome.pendingKeys)
+                            pendingDeleteManySafKeys.value =
+                                encodeKeyList(outcome.deferredSafKeys + carriedSafKeys)
+                            // Keep the in-flight lock while consent is pending so a
+                            // second request cannot overwrite the pending keys.
+                            consentPending = true
+                            try {
+                                requestDeleteConsent(sender)
+                            } catch (e: Exception) {
+                                consentPending = false
+                                consentUnavailable = true
                             }
-
-                            requestDeleteConsent(sender)
                         } else {
+                            consentUnavailable = true
+                        }
+                        if (consentUnavailable) {
                             pendingDeleteManyKeys.value = null
                             pendingDeleteManyResumeKeys.value = null
-                            consentUnavailable = true
+                            pendingDeleteManySafKeys.value = null
                         }
                     }
                 }
-                if (consentUnavailable || outcome.failedCount > 0) notifyUser(R.string.delete_failed)
-            } finally {
-                deleteManyInFlight.set(false)
-            }
+                // No further dialog: the carried SAF files can go now.
+                var safFailed = false
+                if (outcome.consent == null) safFailed = !deleteSaf(carriedSafKeys)
+                if (consentUnavailable || safFailed || outcome.failedCount > 0) notifyUser(R.string.delete_failed)
+        } finally {
+            if (!consentPending) deleteManyInFlight.set(false)
         }
     }
 
@@ -206,42 +234,73 @@ class MediaActionsCoordinator internal constructor(
             val consentKeys = decodeKeyList(manyKeys)
             val resumeKeys = decodeKeyList(pendingDeleteManyResumeKeys.value)
             pendingDeleteManyResumeKeys.value = null
+            val safKeys = decodeKeyList(pendingDeleteManySafKeys.value)
+            pendingDeleteManySafKeys.value = null
             val plan = deleteManyConsentPlan(consentKeys, resumeKeys, resultCode == Activity.RESULT_OK)
             if (resultCode == Activity.RESULT_OK) {
                 scope.launch {
                     var anyFailed = false
-                    plan.cleanupKeys.forEach { key ->
-                        if (sdkInt < 30) {
-                            // Retry the actual delete now that access was granted.
-                            val item = deleteMedia.byKey(key)
-                            val done = item != null &&
-                                mediaActions.delete(item) == MediaActions.DeleteOutcome.Done
-                            if (!done) {
-                                anyFailed = true
-                                return@forEach
+                    try {
+                        plan.cleanupKeys.forEach { key ->
+                            if (sdkInt < 30) {
+                                // Retry the actual delete now that access was granted.
+                                val item = deleteMedia.byKey(key)
+                                val done = item != null &&
+                                    mediaActions.delete(item) == MediaActions.DeleteOutcome.Done
+                                if (!done) {
+                                    anyFailed = true
+                                    return@forEach
+                                }
                             }
+                            deleteMedia.cleanupAfterDelete(key)
+                            removeQueuedItem(key)
                         }
-                        deleteMedia.cleanupAfterDelete(key)
-                        removeQueuedItem(key)
+                        // SAF items are deleted only after every consent returned OK.
+                        if (plan.resumeKeys.isEmpty() && !deleteSaf(safKeys)) anyFailed = true
+                    } finally {
+                        // With keys to resume, runDeleteManyLocked keeps the lock.
+                        if (plan.resumeKeys.isEmpty()) deleteManyInFlight.set(false)
                     }
                     if (anyFailed) notifyUser(R.string.delete_failed)
 
-                    val items = itemsInOrder(plan.resumeKeys)
-                    if (items.isNotEmpty()) performDeleteMany(items)
+                    if (plan.resumeKeys.isNotEmpty()) {
+                        // Still holding deleteManyInFlight: no new request can slip in
+                        // between the consent result and the resumed batch.
+                        runDeleteManyLocked(itemsInOrder(plan.resumeKeys), safKeys)
+                    }
                 }
             } else {
-                notifyUser(R.string.delete_failed)
+                // Cancelled: nothing was deleted; drop the deferred SAF keys and the lock.
+                deleteManyInFlight.set(false)
+                notifyUser(R.string.delete_cancelled)
             }
             return
         }
         val outcome = deleteConsentOutcome(pendingDeleteKey.value, resultCode == Activity.RESULT_OK)
         pendingDeleteKey.value = null
+        // API 29 retries the delete: keep the lock until that retry finishes.
+        val retrying = sdkInt < 30 && outcome is DeleteConsentOutcome.Deleted
+        if (!retrying) deleteInFlight.set(false)
         when (outcome) {
             is DeleteConsentOutcome.Deleted ->
                 if (sdkInt < 30) retryDeleteAfterConsent(outcome.key) else afterDeleted(outcome.key)
             DeleteConsentOutcome.Denied -> notifyUser(R.string.delete_failed)
             DeleteConsentOutcome.None -> {}
         }
+    }
+
+    /** Returns false when any of the SAF files could not be deleted. */
+    private suspend fun deleteSaf(keys: List<String>): Boolean {
+        var allDone = true
+        itemsInOrder(keys).forEach { item ->
+            if (mediaActions.delete(item) == MediaActions.DeleteOutcome.Done) {
+                deleteMedia.cleanupAfterDelete(item.key)
+                removeQueuedItem(item.key)
+            } else {
+                allDone = false
+            }
+        }
+        return allDone
     }
 
     /** Resolves many keys with one query while preserving the requested order. */
@@ -253,10 +312,14 @@ class MediaActionsCoordinator internal constructor(
 
     private fun retryDeleteAfterConsent(key: String) {
         scope.launch {
-            val item = deleteMedia.byKey(key)
-            val done = item != null &&
-                mediaActions.delete(item) == MediaActions.DeleteOutcome.Done
-            if (done) afterDeleted(key) else notifyUser(R.string.delete_failed)
+            try {
+                val item = deleteMedia.byKey(key)
+                val done = item != null &&
+                    mediaActions.delete(item) == MediaActions.DeleteOutcome.Done
+                if (done) afterDeleted(key) else notifyUser(R.string.delete_failed)
+            } finally {
+                deleteInFlight.set(false)
+            }
         }
     }
 
@@ -264,6 +327,7 @@ class MediaActionsCoordinator internal constructor(
         if (!deleteInFlight.compareAndSet(false, true)) return
         pendingDeleteKey.value = entity.key
         scope.launch {
+            var consentPending = false
             try {
                 when (val outcome = mediaActions.delete(entity)) {
                     MediaActions.DeleteOutcome.Done -> {
@@ -275,7 +339,14 @@ class MediaActionsCoordinator internal constructor(
 
                         val sender = outcome.consent.asIntentSender()
                         if (sender != null) {
-                            requestDeleteConsent(sender)
+                            consentPending = true
+                            try {
+                                requestDeleteConsent(sender)
+                            } catch (e: Exception) {
+                                consentPending = false
+                                pendingDeleteKey.value = null
+                                notifyUser(R.string.delete_failed)
+                            }
                         } else {
                             pendingDeleteKey.value = null
                             notifyUser(R.string.delete_failed)
@@ -288,7 +359,7 @@ class MediaActionsCoordinator internal constructor(
                     }
                 }
             } finally {
-                deleteInFlight.set(false)
+                if (!consentPending) deleteInFlight.set(false)
             }
         }
     }
@@ -304,6 +375,7 @@ class MediaActionsCoordinator internal constructor(
         )
         pendingRenameKey.value = null
         pendingRenameName.value = null
+        renameInFlight.set(false)
         when (outcome) {
             is RenameConsentOutcome.Retry -> {
                 retryRenameKey.value = outcome.key
@@ -317,6 +389,7 @@ class MediaActionsCoordinator internal constructor(
     fun performRename(entity: UiMedia, newName: String, isRetry: Boolean = false) {
         if (!renameInFlight.compareAndSet(false, true)) return
         scope.launch {
+          var consentPending = false
           try {
             when (val outcome = mediaActions.rename(entity, newName, isRetry)) {
                 is MediaActions.RenameOutcome.Done -> {
@@ -340,7 +413,15 @@ class MediaActionsCoordinator internal constructor(
                         if (sender != null) {
                             pendingRenameKey.value = entity.key
                             pendingRenameName.value = newName
-                            requestWriteConsent(sender)
+                            consentPending = true
+                            try {
+                                requestWriteConsent(sender)
+                            } catch (e: Exception) {
+                                consentPending = false
+                                pendingRenameKey.value = null
+                                pendingRenameName.value = null
+                                notifyUser(R.string.rename_failed)
+                            }
                         } else {
                             pendingRenameKey.value = null
                             pendingRenameName.value = null
@@ -353,7 +434,7 @@ class MediaActionsCoordinator internal constructor(
                     notifyUser(R.string.rename_failed)
             }
           } finally {
-              renameInFlight.set(false)
+              if (!consentPending) renameInFlight.set(false)
           }
         }
     }

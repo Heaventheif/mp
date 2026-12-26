@@ -313,8 +313,6 @@ fun VideoPlayerScreen(
             // preview key handler instead of dying as dead code on an
             // unfocusable Box.
             val keyboardFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
-            val anySheetOpen = sheets.subs || sheets.audio || sheets.online || sheets.delay ||
-                sheets.style || sheets.speed || sheets.aspect || sheets.rotate || sheets.info
             LaunchedEffect(anySheetOpen) {
                 if (!anySheetOpen) keyboardFocusRequester.requestFocus()
             }

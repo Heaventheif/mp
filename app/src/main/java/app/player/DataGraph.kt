@@ -56,7 +56,7 @@ internal class DataGraph(
     internal val cacheManager by lazy {
         DiskCacheManager(
             appContext,
-            isFileProtected = { f -> transcodeRepository.isActiveWrite(f) },
+            isFileProtected = { f -> transcodeRepository.isProtectedOutput(f) },
             onThumbCacheCleared = { thumbLoader.invalidateDiskStats() }
         )
     }

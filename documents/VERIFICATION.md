@@ -6,6 +6,7 @@
 |---|---|---|---|
 | 2026-12-24 | sandbox (Debian, Python 3.12.16) | Java 21.0.13 runtime only | No `gradle` on PATH, `ANDROID_HOME` unset — L2+ impossible here (historical, see below) |
 | 2026-12-24 | sandbox + `/tmp/toolchain` | JDK 21.0.13.1 (Temurin), Gradle 9.9.4 (wrapper), Android SDK platform 37.1, build-tools 37.0.0 + 36.0.0, platform-tools 37.0.3, NDK 28.2.13676358 | Temporary toolchain installed under `/tmp/toolchain` (`JAVA_HOME`, `ANDROID_HOME`, `GRADLE_USER_HOME=/tmp/gradle-home`). 4 GiB RAM; test tasks need `--max-workers=1` (parallel run lost the Gradle daemon). |
+| 2026-12-26 | sandbox + `~/toolchain` | JDK 21.0.13.1 (Temurin), Gradle 9.9.4, Android SDK platform 37.1, build-tools 37.0.0 + 36.0.0, platform-tools 37.0.3, NDK 28.2.13676358; wrapper jar generated | Reinstalled toolchain. 4 GiB RAM: run tests with `--max-workers=1 -Dorg.gradle.jvmargs=-Xmx768m -XX:MaxMetaspaceSize=448m -Pkotlin.compiler.execution.strategy=in-process`; kill stale Kotlin/Gradle daemons before runs. First port run with 320m metaspace failed `:core:database:kspDebugKotlin` with OutOfMemoryError: Metaspace; 448m passed. |
 | 2026-12-25 | sandbox + `~/toolchain` | JDK 21.0.5 (Temurin, GitHub release; Adoptium API returned 403), Gradle 9.9.4, Android SDK platform 37.1, build-tools 37.0.0 + 36.0.0, platform-tools 37.0.3, NDK 28.2.13676358, CMake 3.31.0; wrapper jar generated from Gradle 9.9.4 | Installed under `~/toolchain` (persists in chat home). 4 GiB RAM; full suite needs `--max-workers=1 -Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=384m -Pkotlin.daemon.jvmargs=-Xmx512m` (default 1.5 GiB daemon was killed during database tests). |
 
 ## Verification matrix
@@ -55,7 +56,34 @@ L4 device · L5 release.
 | V-39 | L2 | Full 13-module runner, `--max-workers=1` (default 1.5 GiB Gradle daemon) | FAILED environment — daemon disappeared during `:core:database:testDebugUnitTest` (4 GiB RAM pressure); all main modules compiled before the kill. Review defects were confirmed absent from the log | sandbox | 2026-12-25 |
 | V-40 | L2 | Full 13-module runner after H2/M2/tests, `--max-workers=1 -Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8 -Pkotlin.daemon.jvmargs=-Xmx512m` | PASSED — binding OK (source 1.8.3, package 7, 30 build files), BUILD SUCCESSFUL in 2m 46s, **362 tests, 0 failed, 0 skipped**. First run failed 1 new test (`SessionFallbackResetTest` passed a null value to `FakePlayer`'s `ConcurrentHashMap`); fixed and rerun. Compile errors from the R1 edits: none | sandbox | 2026-12-25 |
 | V-41 | L1 | `python3 tools/check_architecture.py` after H2/M2 edits | Architecture OK (24 modules) | sandbox | 2026-12-25 |
+| V-42 | L2 | Full 13-module runner after About back-button fix (same flags as V-40) | PASSED — binding OK (source 1.8.3, package 7, 30 build files), BUILD SUCCESSFUL in 2m 50s, **365 tests, 0 failed, 0 skipped**. Device tap on the About back arrow NOT RUN (no device) | sandbox | 2026-12-25 |
+| V-43 | L5 (debug APK, authorized) | `:app:assembleDebug --no-daemon --max-workers=1 -Dorg.gradle.jvmargs='-Xmx1536m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs='-Xmx768m'` (debug build type, user-requested; release build NOT RUN) | PASSED — BUILD SUCCESSFUL in 4m 31s, 362 tasks executed; `app/build/outputs/apk/debug/app-debug.apk` (37,439,170 bytes, copy `fs-media-1.8.3-debug.apk`, sha256 `0292634e…`); `aapt2 dump badging`: package `app.player.debug`, versionName `1.8.3-debug`, versionCode 4000, minSdk 26, targetSdk 37; `apksigner verify --print-certs`: V2 signer `CN=Android Debug` (debug keystore); native libs for arm64-v8a, armeabi-v7a, x86_64 (libpitchshift + NextLib FFmpeg). Not installed or run on a device | sandbox | 2026-12-25 |
 | V-34 | L1 | Release source archive `fs media.zip` (replaces deleted `fs.zip`): `review_v3` source + build files + full `nextlib-gpl/` corresponding-source folder; `unzip -t`, `unzip -l`, required-file check, test-material check | PASSED — 391 files / 656 entries, about 53.4 MB, no errors; no `Tests/`, `src/test/`, `src/androidTest/` or build outputs; gradlew, wrapper jar, settings/build files, version catalog, verification metadata, local-maven AARs, licenses and documents present; NextLib/FFmpeg/libvpx source archives and `build_ffmpeg_s1.sh` included | sandbox | 2026-12-24 |
+
+| V-44 | L2 | `python3 Tests/run-tests.py --source . --module media/audio-dsp --module media/subtitle --module core/model` (package 8, reduced memory flags) | PASSED - binding OK, 134 tests, 0 failed, 0 skipped. First run failed the new format-recovery test (`sonic.configure` was missing); test fixed, code fix kept | sandbox | 2026-12-26 |
+| V-45 | L2 | `python3 Tests/run-tests.py --source . --module data/library` | PASSED - 31 tests, 0 failed (includes BlockingProbeRunner timeout test) | sandbox | 2026-12-26 |
+| V-46 | L2 | `python3 Tests/run-tests.py --source . --module feature/player-audio` | PASSED - 12 tests, 0 failed | sandbox | 2026-12-26 |
+| V-47 | L2 | `python3 Tests/run-tests.py --source . --module media/player --module media/player-client --module feature/player-video` | PASSED - 116 tests, 0 failed. First run failed the new video manual-pitch assertion (video pitch stays 1x by design); assertion corrected | sandbox | 2026-12-26 |
+| V-48 | L2 | `python3 Tests/run-tests.py --source . --module app --module data/prefs --module feature/library` | PASSED - 67 tests, 0 failed. Earlier runs failed compile (missing test imports) and the new cancel test (empty consent key list); both fixed | sandbox | 2026-12-26 |
+| V-49 | L2 | `python3 Tests/run-tests.py --source . --module data/online --module core/database` | PASSED - 16 tests, 0 failed | sandbox | 2026-12-26 |
+| V-50 | L1 | `python3 tools/check_architecture.py` | Architecture OK (24 modules) | sandbox | 2026-12-26 |
+| V-51 | L1 | `git log -- tools/relay_test_client.py` (repo metadata `/workspace/repo.git`) | NOT AVAILABLE - branch master has no commits; file deletion could not be attributed | sandbox | 2026-12-26 |
+| V-52 | L2 | `python3 Tests/run-tests.py --source . --module data/library --module media/player-client` (after porting fs.zip strengths) | PASSED - 70 tests, 0 failed, 0 skipped (new AndroidMediaActionsDeleteManyTest, SafDurationProbeStuckTest, PlaySessionPersistenceTest) | sandbox | 2026-12-26 |
+| V-53 | L2 | `python3 Tests/run-tests.py --source . --module data/online --module feature/player-video --module app` | PASSED - 31 tests, 0 failed, 0 skipped (new VideoMetadataCollectorHashTest, OnlineSubtitleControllerHashTest, PartialMediaAccessDecisionsTest) | sandbox | 2026-12-26 |
+| V-54 | L2 | `python3 Tests/run-tests.py --source . --module media/audio-dsp --module media/subtitle --module core/model --module feature/player-audio` | PASSED - 146 tests, 0 failed, 0 skipped | sandbox | 2026-12-26 |
+| V-55 | L2 | `python3 Tests/run-tests.py --source . --module media/player --module data/prefs --module feature/library --module core/database` | PASSED - 146 tests, 0 failed, 0 skipped | sandbox | 2026-12-26 |
+| V-56 | L2 (partial) | Host harness: kotlinc 2.3.21 compile of `BlockingProbeRunner.kt` + `BlockingProbeRunnerTest.kt` with a JUnit shim; reproduced the cancellation case before the fix | PASSED after fix - 3 test methods; the Gradle test task was NOT RUN (no Android SDK, Google Maven blocked) | sandbox | 2026-12-26 |
+| V-57 | L0 | Diff of `feature/about/src/main/res/raw/*.txt` against GitHub copies (signalsmith, libvpx v1.13.0, dav1d, Apache, SPDX GPL/LGPL) and vendored signalsmith licenses | PASSED - same wording apart from formatting and one SPDX URL variant | sandbox | 2026-12-26 |
+| V-58 | L1 | `python3 tools/check_architecture.py` | PASSED - 24 modules | sandbox | 2026-12-26 |
+| V-59 | L2 (partial) | Host kotlinc + stubs: `PitchShiftAudioProcessor.kt`, 4 cases | 2 FAILED before fix, 4 PASSED after; not a Gradle run | sandbox | 2026-12-26 |
+| V-60 | L2 (partial) | Host kotlinc + stubs: `MediaActionsCoordinator.kt` (Dispatchers.Main replaced), API 29 consent and launch failure | 5 of 6 FAILED before fix, 6 PASSED after; not a Gradle run | sandbox | 2026-12-26 |
+| V-61 | L1 | kotlinc syntax-error scan of edited Kotlin files | PASSED - no syntax errors; types NOT checked | sandbox | 2026-12-26 |
+| V-62 | L2 | `python3 Tests/run-tests.py --source . --module data/library` on the attached `fs_main_fix.zip` copy (package 9) | PASSED - 37 tests, 0 failed, 0 skipped (includes `BlockingProbeRunnerTest`); closes the BUG-38 Gradle rerun | sandbox | 2026-12-26 |
+| V-63 | L2 | `python3 Tests/run-tests.py --source . --module data/library` after the L0-review fixes (package 10) | PASSED - 41 tests, 0 failed, 0 skipped (new in-place journal and durable-effect recovery cases; first run failed the cancelled-probe case and was fixed) | sandbox | 2026-12-26 |
+| V-64 | L2 | `python3 Tests/run-tests.py --source . --module media/audio-dsp --module feature/player-video` (package 10) | PASSED - 32 tests, 0 failed, 0 skipped (new reload-before-configure pitch case and style-reset/pad cases) | sandbox | 2026-12-26 |
+| V-65 | L2 | `python3 Tests/run-tests.py --source . --module media/player --keep-temp` (package 10); rerun in the kept copy after fixing a wrong test path | PASSED - 77 tests, 0 failed, 0 skipped (new canonical-path output case) | sandbox | 2026-12-26 |
+| V-66 | L2 | `python3 Tests/run-tests.py --source . --module app` (package 10) | PASSED - 12 tests, 0 failed, 0 skipped (cancel now shows `delete_cancelled`) | sandbox | 2026-12-26 |
+| V-67 | L1 | `python3 tools/check_architecture.py` after the fixes | PASSED - 24 modules | sandbox | 2026-12-26 |
 
 ## Device-verification list
 
@@ -68,12 +96,10 @@ large font scale), clearing cache during active transcode.
 
 ## Release blockers
 
-1. L2 is verified in this session (V-40, 362 tests); the toolchain lives in
-   `~/toolchain` and a fresh sandbox needs the same setup.
+1. L2 is verified for the fix-prompts phase by module runs V-44..V-49 and after the fs.zip port by V-52..V-55 (393 tests total, 0 failed); the toolchain lives in `~/toolchain` and a fresh sandbox needs the same setup.
 2. L3/L4 are still NOT RUN (no emulator/device).
-3. L5 release build is NOT RUN (no APK/AAB build per AGENT.md).
-4. RISK-2: bundled license texts not yet diffed against upstream on the
-   release host.
+3. L5 release build is NOT RUN. A debug APK was built at user request (V-43); release signing, R8 and release packaging are not verified.
+4. L0-review fixes: Gradle module runs V-63..V-66 passed for the changed modules (162 tests, 0 failed); untouched modules keep earlier runs. BUG-39..BUG-45 still lack package tests and a full-suite rerun (TEST-1).
 
 ## Unverified claims register
 

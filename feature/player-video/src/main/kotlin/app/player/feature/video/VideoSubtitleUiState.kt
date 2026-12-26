@@ -51,6 +51,8 @@ internal fun VideoSubtitleUiState.withStyleSavedForVideo(
     copy(
         // Only persist fields the user actually changed; editing outline or
         // background opacity must not freeze global size/color for this video.
-        subSize = if (style.sizeFraction != base.sizeFraction) style.sizeFraction else subSize,
-        subColor = if (style.textColor != base.textColor) style.textColor else subColor
+        // Matching the global value clears an older override so a reset back to
+        // the global size/color is not silently replaced by the stale override.
+        subSize = if (style.sizeFraction != base.sizeFraction) style.sizeFraction else null,
+        subColor = if (style.textColor != base.textColor) style.textColor else null
     )

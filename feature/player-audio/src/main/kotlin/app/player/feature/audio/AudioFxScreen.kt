@@ -56,6 +56,7 @@ import app.player.feature.player_audio.R
 import app.player.core.model.AudioFxState
 import app.player.core.model.AudioFxPresets
 import app.player.core.model.EqualizerInfo
+import app.player.core.model.PREAMP_MAX_MB
 import app.player.core.model.Pitch
 import app.player.core.model.VoicePresets
 import app.player.ui.common.ScreenHeader
@@ -295,10 +296,10 @@ fun AudioFxScreen(
             LabeledSlider(
                 label = stringResource(R.string.eq_preamp),
                 valueText = String.format(Locale.US, "+%.1f dB", state.preamp / 100f),
-                fraction = (state.preamp / 6000f).coerceIn(0f, 1f),
+                fraction = (state.preamp / PREAMP_MAX_MB.toFloat()).coerceIn(0f, 1f),
                 enabled = effectsEnabled,
                 onChange = { fraction ->
-                    vm.edit { it.copy(preamp = (fraction * 6000).toInt()) }
+                    vm.edit { it.copy(preamp = (fraction * PREAMP_MAX_MB).toInt()) }
                 },
                 onFinish = { vm.persist() }
             )
@@ -356,8 +357,8 @@ fun AudioFxScreen(
 }
 
 /** Formats a band center frequency: 60 -> "60 Hz", 3600 -> "3.6 kHz", 14000 -> "14 kHz". */
-internal fun formatBandFrequency(freqKHz: Float): String {
-    val hz = freqKHz * 1000f
+internal fun formatBandFrequency(freqHz: Float): String {
+    val hz = freqHz
     return if (hz < 1000f) "${hz.toInt()} Hz"
     else {
         val k = hz / 1000f

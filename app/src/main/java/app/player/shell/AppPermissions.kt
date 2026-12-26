@@ -52,6 +52,9 @@ class AppPermissionsState(
     var permReady by mutableStateOf(StorageAccessChecker.hasAnyMediaPermission(context))
         private set
 
+    var partialVideoAccess by mutableStateOf(StorageAccessChecker.hasPartialVideoAccess(context))
+        private set
+
     fun dismissIntro() {
         showIntro = false
         appScope.launch { settings.setPermIntroShown() }
@@ -60,11 +63,18 @@ class AppPermissionsState(
     fun refreshGrantedFlags() {
         audioPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.AUDIO)
         videoPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.VIDEO)
+        partialVideoAccess = StorageAccessChecker.hasPartialVideoAccess(context)
+    }
+
+    /** Android 14+: lets the user change which videos the app can read. */
+    fun reselectVideos() {
+        launchRuntimePermissions(StorageAccessChecker.videoReselectPermissions())
     }
 
     fun refreshPermissionState() {
         audioPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.AUDIO)
         videoPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.VIDEO)
+        partialVideoAccess = StorageAccessChecker.hasPartialVideoAccess(context)
         appScope.launch { libraryRefresh.refresh() }
     }
 
@@ -115,6 +125,7 @@ class AppPermissionsState(
     suspend fun onFirstLaunch() {
         audioPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.AUDIO)
         videoPermGranted = StorageAccessChecker.hasMediaPermission(context, MediaType.VIDEO)
+        partialVideoAccess = StorageAccessChecker.hasPartialVideoAccess(context)
         val introShown = settings.permIntroShownNow()
         if (shouldShowIntro(introShown, StorageAccessChecker.hasAnyMediaPermission(context))) showIntro = true
         permReady = true

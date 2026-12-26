@@ -33,6 +33,11 @@ class PitchShiftAudioProcessor(
     private var appliedVoice: VoiceParams? = null
     private var shifting = false
 
+    // Set by onConfigure when the chain must reset Sonic first (posted to the
+    // playback looper); native pitch stays bypassed until the chain confirms.
+    @Volatile
+    private var nativePitchPending = false
+
     // Carry buffer for a split PCM frame (1..bytesPerFrame-1 trailing bytes) so
     // a decoder that splits a 16-bit stereo frame across buffers never shifts
     // left/right channels. Max frame size is 4 bytes (PCM16 stereo).
@@ -42,6 +47,15 @@ class PitchShiftAudioProcessor(
 
     val active: Boolean
         get() = handle != 0L && bytesPerFrame > 0
+
+    /** True while the native engine actually applies pitch and voice processing. */
+    internal val shiftingPitchNow: Boolean
+        get() = active && !nativePitchPending
+
+    /** Called by the chain once Sonic's pitch reset was applied. */
+    internal fun confirmNativePitch() {
+        nativePitchPending = false
+    }
 
     val fallback: String?
         get() = fallbackReason
@@ -83,6 +97,7 @@ class PitchShiftAudioProcessor(
             destroyHandle()
             bytesPerFrame = 0
             shifting = false
+            nativePitchPending = false
             onPitchOwnerChanged?.invoke(false)
             return AudioProcessor.AudioFormat.NOT_SET
         }
@@ -98,6 +113,7 @@ class PitchShiftAudioProcessor(
 
                 bytesPerFrame = 0
                 shifting = false
+                nativePitchPending = false
                 onPitchOwnerChanged?.invoke(false)
                 return AudioProcessor.AudioFormat.NOT_SET
             }
@@ -118,6 +134,9 @@ class PitchShiftAudioProcessor(
             bytesPerFrame = 2 * inputAudioFormat.channelCount
         }
         shifting = false
+        // With a chain attached, Sonic may still hold the old pitch until the
+        // posted ownership reset runs: keep native pitch off until then.
+        nativePitchPending = onPitchOwnerChanged != null
         onPitchOwnerChanged?.invoke(true)
         return inputAudioFormat
     }
@@ -189,7 +208,7 @@ class PitchShiftAudioProcessor(
         val snapshot = voicePitch.get()
         val pitch = snapshot.pitch
         val voice = snapshot.voice
-        val wantShift = handle != 0L && shouldShift(pitch, voice != null)
+        val wantShift = handle != 0L && !nativePitchPending && shouldShift(pitch, voice != null)
 
         if (!wantShift) {
 
@@ -392,6 +411,8 @@ class PitchAudioProcessorChain(
     private var requestedSpeed = 1f
     private var requestedPitch = 1f
     private var sonicPitch = 1f
+    // True while a posted ownership change has not reached Sonic yet.
+    private var ownershipPostPending = false
 
     // Monotonic generation: bumped on EVERY parameter or ownership change. A
     // posted ownership runnable carries its generation; if anything newer
@@ -422,7 +443,12 @@ class PitchAudioProcessorChain(
             val previous: Float
             synchronized(paramLock) {
                 wanted = if (nativeOwnsPitch) 1f else requestedPitch
-                if (wanted == sonicPitch) return@owner
+                if (wanted == sonicPitch) {
+                    // Sonic is already neutral and nothing is queued: no post will
+                    // ever confirm native ownership, so confirm it here.
+                    if (nativeOwnsPitch && !ownershipPostPending) shifter.confirmNativePitch()
+                    return@owner
+                }
                 speed = requestedSpeed
                 previous = sonicPitch
                 handler = applyHandler
@@ -432,6 +458,7 @@ class PitchAudioProcessorChain(
                 sonicPitch = wanted
                 paramGeneration++
                 generation = paramGeneration
+                ownershipPostPending = true
             }
             // H8-3: onConfigure() runs while DefaultAudioSink is configuring this
             // chain; re-entering applyPlaybackParameters() synchronously from
@@ -441,7 +468,10 @@ class PitchAudioProcessorChain(
                 synchronized(paramLock) {
                     // Handler looper quit: roll back the claim so a later identical
                     // request is not short-circuited by a false sonicPitch value.
-                    if (paramGeneration == generation) sonicPitch = previous
+                    if (paramGeneration == generation) {
+                        sonicPitch = previous
+                        ownershipPostPending = false
+                    }
                 }
             }
         }
@@ -454,15 +484,21 @@ class PitchAudioProcessorChain(
                 postedOwnershipDropped++
                 return
             }
+            ownershipPostPending = false
         }
         postedOwnershipApplied++
         super.applyPlaybackParameters(params)
+        // Sonic no longer applies pitch: native processing may start.
+        shifter.confirmNativePitch()
     }
 
     override fun applyPlaybackParameters(playbackParameters: PlaybackParameters): PlaybackParameters {
         val speed = playbackParameters.speed
         val pitch = playbackParameters.pitch
-        val nativeExpected = PitchShiftNative.available && shifter.fallback == null
+        // Native pitch is only safe when the native engine is actually configured on
+        // the current audio path: after a runtime reload succeeded while the path is
+        // still unconfigured, Sonic must keep owning pitch until onConfigure() runs.
+        val nativeExpected = PitchShiftNative.available && shifter.fallback == null && shifter.active
         val targetSonicPitch = if (nativeExpected) 1f else pitch
         synchronized(paramLock) {
             // Capture the playback thread's looper once; used for posted
@@ -475,9 +511,12 @@ class PitchAudioProcessorChain(
             requestedSpeed = speed
             requestedPitch = pitch
             sonicPitch = targetSonicPitch
+            ownershipPostPending = false
             paramGeneration++
         }
         shifter.setPitch(pitch)
+        // Sonic is reset synchronously here, so native ownership is safe now.
+        if (nativeExpected) shifter.confirmNativePitch()
         val result = super.applyPlaybackParameters(PlaybackParameters(speed, targetSonicPitch))
         return PlaybackParameters(result.speed, pitch)
     }

@@ -160,7 +160,14 @@ class MutationOperations(
         withContext(Dispatchers.IO) {
             pendingRenames.write(oldKey = entity.key, newKey = null, finalName = finalName)
 
-            val renamed = renamer.renameWithName(entity.uri, finalName)
+            val renamed = try {
+                renamer.renameWithName(entity.uri, finalName)
+            } catch (e: SecurityException) {
+                // Nothing was renamed (consent needed): a leftover journal could
+                // later adopt an unrelated file with the same name.
+                pendingRenames.clear()
+                throw e
+            }
             if (renamed == null) {
 
                 pendingRenames.clear()
@@ -215,9 +222,14 @@ class MutationOperations(
                 return@withContext Result.failure<MediaEntity>(e)
             }
 
-            suspendCatching { videoPrefs.renameKeyEffects(entity.key, updated.key) }
-                .onFailure { log.warn("MutationOps", "durable subtitle rename failed (recoverable)", it) }
-            pendingRenames.clear()
+            val effects = suspendCatching { videoPrefs.renameKeyEffects(entity.key, updated.key) }
+            if (effects.isFailure) {
+                // Keep the journal so the next recovery (newKey path) retries the
+                // durable effect instead of losing it.
+                log.warn("MutationOps", "durable subtitle rename failed (recoverable)", effects.exceptionOrNull())
+            } else {
+                pendingRenames.clear()
+            }
             Result.success(updated)
         }
 
@@ -271,6 +283,11 @@ class MutationOperations(
                         // path: if the rekey transaction fails, it returns false and
                         // the record survives for the next recovery.
                         completeRekey(oldRow, candidate.key, rec.finalName)
+                    } else if (candidate != null) {
+                        // In-place rename (MediaStore API 29+ keeps the same key): the
+                        // row already carries the final name, so nothing is left to
+                        // rekey and the journal must not stay stuck forever.
+                        pendingRenames.clear()
                     } else if (!oldRow.available) {
                         pendingRenames.clear()
                     }

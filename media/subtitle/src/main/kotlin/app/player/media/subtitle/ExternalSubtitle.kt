@@ -25,6 +25,8 @@ object ExternalSubtitle {
     // M3/U2: basic formatting is PRESERVED for the renderer; only these
     // tags survive the generic strip, plus {\anN} position overrides.
     private val KEPT_TAGS = setOf("<i>", "</i>", "<b>", "</b>", "<u>", "</u>")
+    // The keyword must stand alone: "Notebook" is a valid cue identifier.
+    private val VTT_NON_CUE = Regex("""^(NOTE|STYLE|REGION)([ \t\n]|$)""", RegexOption.IGNORE_CASE)
     private val AN_OVERRIDE = Regex("""\{\\an\d\}""")
     private val XML_DECL = Regex("""<\?xml|<tt\b|<tt:tt\b""", RegexOption.IGNORE_CASE)
 
@@ -79,14 +81,54 @@ object ExternalSubtitle {
         return out.replace("&amp;", "&")
     }
 
-    // ASS inline formatting that maps to the renderer's <i>/<b>/<u> tags.
-    private fun assInlineToTags(s: String): String = s
-        .replace("{\\i1}", "<i>", ignoreCase = true)
-        .replace("{\\i0}", "</i>", ignoreCase = true)
-        .replace("{\\b1}", "<b>", ignoreCase = true)
-        .replace("{\\b0}", "</b>", ignoreCase = true)
-        .replace("{\\u1}", "<u>", ignoreCase = true)
-        .replace("{\\u0}", "</u>", ignoreCase = true)
+    /**
+     * Parses each ASS {...} override block tag by tag: keeps \anN and maps
+     * \i1/\i0, \b1/\b0, \u1/\u0 to <i>/<b>/<u>; drops the rest. Text inside a
+     * vector drawing (\pN with N > 0) is discarded until \p0 or the cue end.
+     */
+    private fun assOverrides(s: String): String {
+        val out = StringBuilder(s.length)
+        var i = 0
+        var drawing = false
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '{') {
+                val end = s.indexOf('}', i + 1)
+                if (end < 0) {
+                    if (!drawing) out.append(s, i, s.length)
+                    break
+                }
+                val block = s.substring(i + 1, end)
+                var j = 0
+                while (j < block.length) {
+                    if (block[j] != '\\') { j++; continue }
+                    var k = j + 1
+                    while (k < block.length && block[k] != '\\') k++
+                    val token = block.substring(j + 1, k).trim().lowercase()
+                    when {
+                        token.length == 3 && token.startsWith("an") &&
+                            token[2] in '1'..'9' -> out.append("{\\").append(token).append('}')
+                        token == "i1" -> out.append("<i>")
+                        token == "i0" -> out.append("</i>")
+                        token == "b1" -> out.append("<b>")
+                        token == "b0" -> out.append("</b>")
+                        token == "u1" -> out.append("<u>")
+                        token == "u0" -> out.append("</u>")
+                        token.length >= 2 && token[0] == 'p' &&
+                            token.substring(1).all { it.isDigit() } -> {
+                            drawing = (token.substring(1).toIntOrNull() ?: 0) > 0
+                        }
+                    }
+                    j = k
+                }
+                i = end + 1
+            } else {
+                if (!drawing) out.append(c)
+                i++
+            }
+        }
+        return out.toString()
+    }
 
     /** Strips all tags/overrides EXCEPT <i>/<b>/<u> (any case) and {\anN}. */
     private fun stripTags(s: String): String {
@@ -106,12 +148,7 @@ object ExternalSubtitle {
         val out = ArrayList<Entry>()
         for (block in text.split(Regex("\n[ \t]*\n+"))) {
 
-            if (isVtt && (
-                    block.startsWith("NOTE", ignoreCase = true) ||
-                    block.startsWith("STYLE", ignoreCase = true) ||
-                    block.startsWith("REGION", ignoreCase = true)
-                    )
-            ) continue
+            if (isVtt && VTT_NON_CUE.containsMatchIn(block)) continue
             val lines = block.split('\n')
             val idx = lines.indexOfFirst { it.contains("-->") }
             if (idx < 0) continue
@@ -149,7 +186,7 @@ object ExternalSubtitle {
                 if (parts.size < fields || iStart < 0 || iEnd < 0 || iText < 0) continue
                 val s = assTime(parts[iStart]) ?: continue
                 val e = assTime(parts[iEnd]) ?: continue
-                val body = clean(assInlineToTags(parts[iText]).replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " "))
+                val body = clean(assOverrides(parts[iText]).replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " "))
                 if (body.isNotEmpty() && e > s) out.add(Entry(s, e, body))
             }
         }
@@ -318,31 +355,27 @@ object ExternalSubtitle {
         return prefix
     }
 
-    fun activeAt(list: List<Entry>, posMs: Long): String? {
-        if (list.isEmpty() || posMs < 0) return null
+    /** All cue texts active at [posMs], in ascending source order. */
+    fun activeEntriesAt(list: List<Entry>, posMs: Long): List<String> {
+        if (list.isEmpty() || posMs < 0) return emptyList()
         var lo = 0; var hi = list.size - 1; var last = -1
         while (lo <= hi) {
             val mid = (lo + hi) ushr 1
             if (list[mid].startMs <= posMs) { last = mid; lo = mid + 1 } else hi = mid - 1
         }
-        if (last < 0) return null
+        if (last < 0) return emptyList()
         val prefix = indexFor(list).maxEndPrefix
         // Scan backward; stop once no earlier cue can still be active.
-        var first: String? = null
-        var more: ArrayList<String>? = null
+        val reversed = ArrayList<String>(2)
         var i = last
         while (i >= 0 && prefix[i] > posMs) {
-            if (list[i].endMs > posMs) {
-                val t = list[i].text
-                if (first == null) first = t
-                else (more ?: ArrayList<String>().also { more = it }).add(t)
-            }
+            if (list[i].endMs > posMs) reversed.add(list[i].text)
             i--
         }
-        val rest = more ?: return first
-        // Collected in descending order; emit ascending like before.
-        rest.add(0, first!!)
-        rest.reverse()
-        return rest.joinToString("\n")
+        reversed.reverse()
+        return reversed
     }
+
+    fun activeAt(list: List<Entry>, posMs: Long): String? =
+        activeEntriesAt(list, posMs).takeIf { it.isNotEmpty() }?.joinToString("\n")
 }

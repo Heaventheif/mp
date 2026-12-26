@@ -24,11 +24,13 @@ class OnlineSubtitleDepsFactory(
         return object : OnlineSubtitleGate {
 
             override suspend fun collectMetadata(
-                uri: android.net.Uri, fallbackName: String, entity: UiMedia?
+                uri: android.net.Uri, fallbackName: String, entity: UiMedia?,
+                includeHash: Boolean
             ): VideoMetadata? = videoMetadata.collect(
                 uri = uri, fallbackName = fallbackName,
                 entity = entity,
-                snapshot = playerSnapshot.snapshot()
+                snapshot = playerSnapshot.snapshot(),
+                includeHash = includeHash
             )
 
             override suspend fun searchSubtitles(

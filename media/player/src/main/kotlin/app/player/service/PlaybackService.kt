@@ -350,7 +350,7 @@ class PlaybackService : MediaSessionService() {
                     // Live DSP update during pitch drags; debounced persistence
                     // follows through the DataStore flow.
                     val requested = extras.getFloat(EXTRA_PITCH)
-                    paramsAuthority.onAudioFxPitch(requested)
+                    paramsAuthority.onManualPitch(requested)
                     immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
 

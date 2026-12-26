@@ -34,6 +34,8 @@ fun LibraryToolbar(
     asc: Boolean,
     scanning: Boolean,
     permissionGranted: Boolean,
+    partialVideoAccess: Boolean = false,
+    onReselectVideos: () -> Unit = {},
     onRegrant: () -> Unit,
     onMenu: () -> Unit,
     onSort: (SortField, Boolean) -> Unit
@@ -105,6 +107,24 @@ fun LibraryToolbar(
         LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 
+    if (partialVideoAccess) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.partial_video_access),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onReselectVideos) {
+                Text(stringResource(R.string.reselect_videos))
+            }
+        }
+    }
     if (!permissionGranted) {
         Row(
             modifier = Modifier

@@ -46,6 +46,8 @@ object SubtitleFormats {
             String(body, 0, minOf(body.size, 512), Charsets.ISO_8859_1)
                 .trimStart('\uFEFF', ' ', '\t', '\r', '\n')
         }
+        // A JSON error body served with HTTP 200 is not a subtitle.
+        if (head.startsWith("{\"")) return false
         if (head.startsWith("<!DOCTYPE", true) || head.startsWith("<HTML", true)) return false
         return true
     }

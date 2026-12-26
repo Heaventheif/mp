@@ -63,7 +63,8 @@ private fun NavShell.openPlayer(mediaType: MediaType) {
 }
 
 private fun NavShell.navigateBack() {
-    backStack.pop()
+    // A restored stack can hold only About: fall back to a root so back never dead-ends.
+    if (!backStack.pop()) backStack.openRoot(Screen.VideoLibrary)
 }
 
 @Composable
@@ -76,6 +77,8 @@ private fun libraryScreen(type: MediaType, shell: NavShell, feature: app.player.
             onOpenPlayer = shell::openPlayer,
             permissionGranted = shell.permissionGranted ?: false,
             onRegrant = shell.onRegrant,
+            partialVideoAccess = shell.partialVideoAccess,
+            onReselectVideos = shell.onReselectVideos,
             onMenu = shell.onMenu,
             onDelete = shell.onDelete,
             onShare = shell.onShare,

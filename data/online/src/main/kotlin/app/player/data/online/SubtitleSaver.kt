@@ -377,6 +377,9 @@ class SubtitleSaver(
         } finally {
             if (tmp.exists()) tmp.delete()
         }
+        suspendCatching {
+            android.media.MediaScannerConnection.scanFile(context, arrayOf(f.absolutePath), null, null)
+        }
         return DownloadedSubtitle(Uri.fromFile(f), name)
     }
 

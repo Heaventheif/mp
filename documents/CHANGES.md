@@ -342,3 +342,87 @@ concise description of the actual change.
 - Toolchain installed under `~/toolchain` (JDK 21.0.5, Android SDK platform
   37.1, build-tools 37.0.0/36.0.0, platform-tools 37.0.3, NDK 28.2.13676358,
   CMake 3.31.0) and Gradle 9.9.4; full test package passed (V-40).
+
+## About back button fix (1.8.3, package 7)
+
+- `app/.../shell/nav/AppNav.kt` -> new `AppBackStack.selectDrawerDestination`:
+  About opens with `push` on top of the current screen, root sections still use
+  `openRoot`.
+- `app/.../shell/nav/AppNavHost.kt` -> drawer selection uses
+  `selectDrawerDestination` (About was a depth-1 root, so `pop()` returned
+  false and both the header back arrow and system back did nothing).
+- `app/.../shell/nav/Destinations.kt` -> `navigateBack` falls back to
+  `Screen.VideoLibrary` when `pop()` fails (old saved stack with only About).
+- `Tests/tests/app/.../shell/nav/DrawerNavigationTest.kt` -> 3 tests: About
+  returns to the previous screen, no duplicate About, root sections replace.
+- Full suite rerun: 365 tests, 0 failed (V-42).
+
+## Debug APK build (1.8.3, package 7)
+
+- User-requested debug build only (not release): `:app:assembleDebug` ->
+  `app/build/outputs/apk/debug/app-debug.apk`; copy at project root
+  `fs-media-1.8.3-debug.apk` (37.4 MB, debug-signed, arm64-v8a + armeabi-v7a +
+  x86_64 natives). No source or build-file changes. Evidence: V-43.
+
+## Fix-prompts phase (1.8.3, package 8)
+
+- `core/model/.../AudioFx.kt` -> single `PREAMP_MAX_MB = 600` (+6 dB); `media/player/.../AudioFx.kt`, `data/prefs/.../AudioFxStore.kt` and `feature/player-audio/.../AudioFxScreen.kt` use it (no 6000 preamp literal).
+- `feature/player-audio/.../AudioFxScreen.kt` -> `formatBandFrequency(freqHz)` no longer multiplies by 1000; `core/model/.../EqualizerInfo.kt` comment says Hz; `AudioFxDecisionsTest` updated (60 Hz / 3600 Hz / 14000 Hz).
+- `tools/relay_test_client.py` -> deleted (unrelated API-key relay script). No git history was available to attribute it.
+- `domain/library/.../MediaActions.kt` -> `DeleteManyOutcome.deferredSafKeys`; `data/library/.../actions/AndroidMediaActions.kt` -> SAF deletions run only after MediaStore consent is OK (API 30+ and API 29 fold); `app/.../MediaActionsCoordinator.kt` -> persists deferred SAF keys, deletes them only on RESULT_OK, keeps deleteInFlight/deleteManyInFlight/renameInFlight latched while consent is pending; `app/.../MediaItemActions.kt` -> `pendingDeleteManySafKeys` rememberSaveable.
+- `media/player-client/.../PlayerQueueController.kt` -> `settings.setSession` and `resetResumeForStartOver` failures are logged and never fail an already-started play (cancellation still propagates).
+- `data/library/.../BlockingProbeRunner.kt` (new) -> detached job + bounded await + stuck-probe cap (2); used by `SafDurationProbe` (replaces the single-thread-limitedParallelism timeout) and `ExternalPlayResolver` (`resolve`/`probeHasVideo` are suspend and bounded).
+- `feature/player-video/.../OutlineSubtitleView.kt` -> positioned cues (positionFraction or left/right \an column) use a tight layout width (`min(widthPx, ceil(desiredWidth)+2)`) for text and border layouts.
+- `media/subtitle/.../ExternalSubtitle.kt` -> `activeEntriesAt` returns separate entries; `SubtitleOverlayController`/`PlayerConnection` expose `externalSubtitleEntriesAt`; `SubtitleOverlaySync` builds one `SubtitleCue` per entry (no newline join).
+- `media/subtitle/.../ExternalSubtitle.kt` -> `assOverrides` parses each {\...} tag (keeps \anN, maps \i/\b/\u 1/0, drops the rest) and strips vector drawing text between \pN and \p0; `{\pos}`/`{\pbo}`/`{\bord}`/`{\blur}`/`{\b700}` are not confused with \p/\b.
+- `app/src/main/AndroidManifest.xml` -> declares `READ_MEDIA_VISUAL_USER_SELECTED`; `core/android/.../StorageAccess.kt` -> requests it with video+audio on API 34+, `hasPartialVideoAccess`, `hasAnyMediaPermission` includes partial access, `videoReselectPermissions()`; `app/.../AppPermissions.kt` -> `partialVideoAccess` state + `reselectVideos()`; `LibraryShell`/`LibraryToolbar`/`NavShell`/`Destinations`/`AppNavHost` -> "Reselect videos" row with ar/en strings.
+- `media/audio-dsp/.../PitchShiftAudioProcessor.kt` -> `nativePitchPending` gate keeps native pitch bypassed from `onConfigure` until the chain confirms (applyPosted or synchronous applyPlaybackParameters); `shiftingPitchNow` test seam; `media/player/.../PlaybackParamsAuthority.kt` -> `onManualPitch(pitch)` applies `setVoiceAndPitch(null, pitch)` for audio only; `PlayerEngineHost` wires the processor; `PlaybackService` ACTION_SET_PITCH calls `onManualPitch`.
+- `feature/player-video/.../OnlineSubtitleController.kt` -> reads `sendFingerprintEnabled()` first, passes `includeHash` to `collectMetadata`, recomputes cached no-hash metadata when the setting turns on; `OnlineSubtitleGate`/`OnlineSubtitleDepsFactory`/`VideoMetadataCollector` accept `includeHash`.
+- `feature/player-video/.../VideoPlayerScreen.kt` -> removed shadowed inner `anySheetOpen` (showMenu now included).
+- `feature/settings/.../SettingsScreen.kt` -> empty-save confirm only when a saved URL/token exists; token field uses Password keyboard with autocorrect off.
+- `app/src/main/java/app/player/shell/drawer/AppDrawer.kt` -> RTL-aware hairline x.
+- `Tests` -> package 8; new/updated regression tests for preamp clamp, frequency format, cancelled bulk consent, stuck probe timeout, ASS override parsing, format-recovery double pitch, manual pitch authority; `run-tests.py` gives app tests Robolectric/xunit core and caps every test JVM at 768m.
+- `data/library/.../AndroidMediaActions.kt` -> test seams `deleteRequestFactory` and `safDelete` (adopted from fs.zip); new `AndroidMediaActionsDeleteManyTest` checks that API 30 consent defers SAF deletes, SAF-only batches delete directly, a failed request falls back, and SAF delete failures are counted.
+- `data/library/.../repo/SafDurationProbe.kt` -> the row query is skipped once the stuck-probe cap is reached (was: loop broke per item but re-queried rows in the next batch); new `SafDurationProbeStuckTest` (Robolectric + Room) covers the hanging probe, the cap and the skipped query.
+- `media/player-client/.../PlayerQueueController.kt` -> `persistPlaySession(settings, contextTag, mediaKey, log, label)` helper used by playItems and playSingle; new `PlaySessionPersistenceTest` covers swallowed failure, logged failure and propagated cancellation.
+- `Tests` -> feature/player-video test config gains coroutines.test, Robolectric, androidx.test.core and Android resources; new tests: `PartialMediaAccessDecisionsTest` + Java `ShadowFsEnvironment` (prompt 10), `VideoMetadataCollectorHashTest` (prompt 13, file never opened when hashing is off), `OnlineSubtitleControllerHashTest` (flag read first, cache recomputed when the setting turns on). All ported from fs.zip and adapted to this tree; `hasPartialVideoAccess` is the method name here.
+- `gradlew` -> executable bit set in the workspace copy.
+
+## Probe slot accounting (BUG-38)
+
+- `data/library/src/main/kotlin/app/player/data/BlockingProbeRunner.kt` -> one
+  atomic per-probe state; abandoned (timeout or cancelled) probes are counted.
+- `Tests/.../data/BlockingProbeRunnerTest.kt` -> cancellation regression case;
+  test package 9.
+
+## Review follow-up (BUG-39..BUG-45)
+
+- Files and behavior: see `ISSUES.md` BUG-39..BUG-45.
+- `Tests/` -> JSON-body case in `SubtitleFormatsTest`, VTT identifier case in
+  `ExternalSubtitleTest`.
+
+## L0 review fixes (BUG-46..BUG-51, package 10)
+
+- `PitchAudioProcessorChain.applyPlaybackParameters` -> `nativeExpected` also
+  requires `shifter.active`; an unconfigured path keeps Sonic on pitch after a
+  runtime native reload.
+- `MutationOperations.recoverLocked` -> a candidate row with the same key and the
+  final name (in-place MediaStore rename) clears the journal.
+- `MutationOperations.renameInner` -> keeps the journal when `renameKeyEffects`
+  fails so the recorded-newKey recovery retries it.
+- `VideoSubtitleUiState.withStyleSavedForVideo` -> size/color equal to the global
+  style clears the per-video override (`null`).
+- `OutlineSubtitleView` -> `subtitleBackgroundPad(textSizePx)` and flow start
+  shift so background boxes keep a font-sized padding and end at the margin.
+- `BlockingProbeRunner` -> slot reserved atomically at start, released by the
+  probe coroutine on return (also after timeout/cancel or `Throwable`).
+- `TranscodeRepository` -> `finishedOutputs` and `isProtectedOutput` compare
+  canonical paths.
+- `MediaActionsCoordinator` -> resumed bulk delete runs under the held lock;
+  cancelled delete shows new `delete_cancelled` string (ar/en).
+- `Tests` -> package 10; new cases in `BlockingProbeRunnerTest`,
+  `MutationRecoveryTest`, `PitchAudioProcessorChainGenerationTest`,
+  `PlayerScreenDecisionsTest`, `TranscodeRepositoryTest`,
+  `MediaActionsCoordinatorTest`.
+- Not changed: `parseTtml` `break` (in Kotlin it exits the enclosing `while`, not
+  the `when`); `nextExternalBoundaryMs` linear scan kept (low impact).

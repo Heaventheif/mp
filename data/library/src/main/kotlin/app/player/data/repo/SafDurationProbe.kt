@@ -4,12 +4,14 @@ import app.player.core.database.MediaDao
 import app.player.core.log.AppLogger
 import app.player.core.suspendCatching
 import app.player.data.source.MediaStoreScanner
+import app.player.data.BlockingProbeRunner
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.coroutineContext
 
@@ -33,7 +35,9 @@ internal class SafDurationProbe(
     private val consecutiveProbeTimeouts = AtomicInteger(0)
     private val skippedStuckBatches = AtomicInteger(0)
 
-    private val probeIo by lazy { io.limitedParallelism(1) }
+    // Detached scope: a hung blocking probe is not a child of the caller, so the
+    // caller can resume after the timeout while the stuck call remains isolated.
+    private val probeRunner by lazy { BlockingProbeRunner(CoroutineScope(SupervisorJob() + io), maxStuck = 2) }
 
     private val probeBatchLock = Mutex()
 
@@ -70,6 +74,8 @@ internal class SafDurationProbe(
                 while (batches < MaxProbeBatches &&
                     elapsedRealtime() - startAt < ProbeBudgetMs
                 ) {
+                    // Stuck-probe cap reached: skip the row query and all probing.
+                    if (probeRunner.saturated) break
                     // Over-fetch by the cooled-down rows so they cannot fill the page and starve older ones.
                     val batch = sources.safZeroDurationRows(ProbeBatchSize * 4 + probeFailedAt.size)
                     if (batch.isEmpty()) break
@@ -87,11 +93,10 @@ internal class SafDurationProbe(
                         val uri = probe.uri
                         coroutineContext.ensureActive()
 
+                        if (probeRunner.saturated) break
                         val dur = suspendCatching {
-                            withTimeoutOrNull(probeTimeoutMs) {
-                                withContext(probeIo) { sources.probeDurationMs(uri) }
-                            }
-                        }.getOrNull()
+                            probeRunner.run(probeTimeoutMs) { sources.probeDurationMs(uri) }
+                        }.getOrNull()?.getOrNull()
                         if (dur == null) {
                             rememberProbeFailure(key)
                             consecutiveProbeTimeouts.incrementAndGet()

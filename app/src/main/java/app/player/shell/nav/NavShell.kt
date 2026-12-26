@@ -9,6 +9,8 @@ data class NavShell(
 
     val permissionGranted: Boolean? = null,
     val onRegrant: () -> Unit = {},
+    val partialVideoAccess: Boolean = false,
+    val onReselectVideos: () -> Unit = {},
     val onMenu: () -> Unit = {},
     val onMessage: (String) -> Unit = {},
     val onDelete: (UiMedia, hiddenCopies: Boolean) -> Unit = { _, _ -> },

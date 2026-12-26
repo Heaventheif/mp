@@ -66,7 +66,9 @@ internal class PlayerEngineHost(
             subtitleOffsetUs = { subtitleDelay.offsetUs }
         )
 
-        paramsAuthority = PlaybackParamsAuthority(player)
+        paramsAuthority = PlaybackParamsAuthority(player) { pitch ->
+            player.pitchProcessor.setVoiceAndPitch(null, pitch)
+        }
 
         deps.appScope.launch(Dispatchers.IO) {
             deps.transcodeRepository.cleanupAll()
@@ -310,7 +312,9 @@ internal class PlayerEngineHost(
         fxActive = true
         newPlayer.trackSelectionParameters = snapshot.trackSelectionParameters
 
-        paramsAuthority = PlaybackParamsAuthority(newPlayer)
+        paramsAuthority = PlaybackParamsAuthority(newPlayer) { pitch ->
+            newPlayer.pitchProcessor.setVoiceAndPitch(null, pitch)
+        }
 
         paramsAuthority.onAudioFxPitch(snapshot.audioFxPitch)
 

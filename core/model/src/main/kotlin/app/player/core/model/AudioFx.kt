@@ -1,5 +1,8 @@
 package app.player.core.model
 
+/** LoudnessEnhancer gain ceiling in millibels: 600 mB = +6 dB. */
+const val PREAMP_MAX_MB = 600
+
 object Pitch {
     const val MIN = 0.4f
     // D-25 (owner-approved 2026-12-21): raised 1.6f -> 1.85f so presets up to
@@ -33,7 +36,7 @@ data class AudioFxState(
     val voiceIntensity: Int = 100,
     // Master bypass switch for A/B comparison; false disables every effect.
     val enabled: Boolean = true,
-    // LoudnessEnhancer gain in millibels (0..6000, i.e. up to about +6 dB).
+    // LoudnessEnhancer gain in millibels (0..PREAMP_MAX_MB, i.e. up to +6 dB).
     val preamp: Int = 0
 ) {
 

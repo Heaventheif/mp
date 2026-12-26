@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import app.player.R
 import app.player.ui.common.DrawerLogo
 import app.player.shell.nav.Screen
@@ -42,11 +43,13 @@ fun AppDrawer(
         drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.drawBehind {
             val w = 1.dp.toPx()
+            // RTL drawers open from the right; the inner edge is then the left one.
+            val x = if (layoutDirection == LayoutDirection.Rtl) w / 2f else size.width - w / 2f
             drawLine(
                 color = hairline,
                 strokeWidth = w,
-                start = Offset(size.width - w / 2f, 0f),
-                end = Offset(size.width - w / 2f, size.height)
+                start = Offset(x, 0f),
+                end = Offset(x, size.height)
             )
         }
     ) {

@@ -155,4 +155,10 @@ class ServerEndpointTest {
     fun `invalid url yields null to -1`() {
         assertEquals(null to -1, ServerEndpoint.endpointKeyOf(""))
     }
+
+    @Test
+    fun `json error body is rejected`() {
+        assertFalse(SubtitleFormats.looksLikeSubtitle("{\"error\":\"quota\"}".toByteArray()))
+        assertTrue(SubtitleFormats.looksLikeSubtitle("{1}{25}Hello".toByteArray()))
+    }
 }

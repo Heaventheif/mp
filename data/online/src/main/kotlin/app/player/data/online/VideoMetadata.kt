@@ -20,7 +20,8 @@ class VideoMetadataCollector(context: Context) {
         uri: Uri,
         fallbackName: String,
         entity: UiMedia?,
-        snapshot: PlayerMediaSnapshot?
+        snapshot: PlayerMediaSnapshot?,
+        includeHash: Boolean = true
     ): VideoMetadata {
         var meta = VideoMetadata(filename = entity?.displayName?.ifBlank { null } ?: fallbackName)
 
@@ -29,11 +30,17 @@ class VideoMetadataCollector(context: Context) {
         return suspendCatching {
             withContext(Dispatchers.IO) {
                 val size = entity?.sizeBytes?.takeIf { it > 0 } ?: statSize(uri)
-                meta.copy(
-                    sizeBytes = size,
-                    durationMs = meta.durationMs ?: entity?.durationMs?.takeIf { it > 0 },
-                    hash = size?.let { movieHash(uri, it) }
-                )
+                val duration = meta.durationMs ?: entity?.durationMs?.takeIf { it > 0 }
+                if (!includeHash) {
+                    if (size == null && duration == meta.durationMs) meta
+                    else meta.copy(sizeBytes = size, durationMs = duration)
+                } else {
+                    meta.copy(
+                        sizeBytes = size,
+                        durationMs = duration,
+                        hash = size?.let { movieHash(uri, it) }
+                    )
+                }
             }
         }.getOrDefault(meta)
     }

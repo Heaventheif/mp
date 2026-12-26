@@ -9,6 +9,8 @@ data class LibraryShell(
 
     val permissionGranted: Boolean = false,
     val onRegrant: () -> Unit = {},
+    val partialVideoAccess: Boolean = false,
+    val onReselectVideos: () -> Unit = {},
     val onMenu: () -> Unit = {},
     val onDelete: (UiMedia, hiddenCopies: Boolean) -> Unit = { _, _ -> },
     val onShare: (UiMedia) -> Unit = {},

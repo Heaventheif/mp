@@ -43,6 +43,14 @@ class AppBackStack(initial: Screen) {
         current is Screen.AudioPlayer || current is Screen.VideoPlayer || current is Screen.AudioFx
 }
 
+/**
+ * Drawer selection: root sections replace the stack. About opens on top of the
+ * current screen, so its back arrow and the system back return to it.
+ */
+fun AppBackStack.selectDrawerDestination(screen: Screen) {
+    if (screen is Screen.About) push(screen) else openRoot(screen)
+}
+
 fun Screen.key(): String = when (this) {
     Screen.AudioLibrary -> "al"
     Screen.VideoLibrary -> "vl"

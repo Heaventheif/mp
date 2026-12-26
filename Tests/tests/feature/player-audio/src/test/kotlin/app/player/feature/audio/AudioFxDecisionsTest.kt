@@ -92,18 +92,24 @@ class AudioFxDecisionsTest {
     }
 
     @Test
+    fun `preamp ceiling is plus six decibels in millibels`() {
+        assertEquals(600, app.player.core.model.PREAMP_MAX_MB)
+        assertEquals("+6.0 dB", String.format(java.util.Locale.US, "+%.1f dB", app.player.core.model.PREAMP_MAX_MB / 100f))
+    }
+
+    @Test
     fun `preamp alone activates the chain`() {
-        assertTrue(AudioFxState(preamp = 6000).isActiveFor(isVideo = false))
+        assertTrue(AudioFxState(preamp = 600).isActiveFor(isVideo = false))
         assertFalse(AudioFxState(preamp = 0).isActiveFor(isVideo = false))
     }
 
     @Test
-    fun `band frequencies are formatted with kHz above 1000 Hz`() {
-        assertEquals("60 Hz", formatBandFrequency(0.06f))
-        assertEquals("250 Hz", formatBandFrequency(0.25f))
-        assertEquals("3.6 kHz", formatBandFrequency(3.6f))
-        assertEquals("14 kHz", formatBandFrequency(14f))
-        assertNotNull(formatBandFrequency(16f))
+    fun `band frequencies in Hz are formatted with kHz above 1000 Hz`() {
+        assertEquals("60 Hz", formatBandFrequency(60f))
+        assertEquals("250 Hz", formatBandFrequency(250f))
+        assertEquals("3.6 kHz", formatBandFrequency(3600f))
+        assertEquals("14 kHz", formatBandFrequency(14000f))
+        assertNotNull(formatBandFrequency(16000f))
     }
 
     @Test

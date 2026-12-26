@@ -10,3 +10,7 @@ __pycache__/
 *.jks
 *.keystore
 key_base64.txt
+
+# Local env files with secrets must never be committed.
+.env
+.env.local

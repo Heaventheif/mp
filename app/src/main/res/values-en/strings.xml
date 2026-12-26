@@ -71,6 +71,7 @@
     <string name="delete_path_hint">The copy that will be deleted: %1$s</string>
     <string name="delete_many_copies_hint">Some selections group hidden duplicate copies. Turn on “Show duplicate copies” first to see which paths will be deleted.</string>
     <string name="delete_failed">Could not delete the file</string>
+    <string name="delete_cancelled">Delete cancelled</string>
 
     <string name="info_name">Name</string>
     <string name="info_path">Path</string>

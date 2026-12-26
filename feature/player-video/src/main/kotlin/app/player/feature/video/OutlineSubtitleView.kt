@@ -22,7 +22,11 @@ import android.graphics.Typeface
 import android.view.View
 import app.player.playback.client.SubtitleAnchor
 import app.player.playback.client.SubtitleCue
+import kotlin.math.ceil
 import kotlin.math.min
+
+/** Background padding around subtitle text, proportional to the font size. */
+internal fun subtitleBackgroundPad(textSizePx: Float): Float = textSizePx * 0.18f
 
 class OutlineSubtitleView(context: Context) : View(context) {
 
@@ -121,8 +125,16 @@ class OutlineSubtitleView(context: Context) : View(context) {
             val align = alignmentFor(cue, an)
             val direction = textDirectionFor(builder)
 
+            // Positioned cues (\pos fraction or a left/right \an column) use a
+            // tight layout width; a 90%-wide layout traps them in the clamp.
+            val positioned = cue.positionFraction != null || (an != null && an.col != 1)
+            val layoutWidth = if (positioned) {
+                val desired = ceil(Layout.getDesiredWidth(builder, textPaint)).toInt() + 2
+                desired.coerceIn(1, widthPx)
+            } else widthPx
+
             val textLayout = StaticLayout.Builder
-                .obtain(builder, 0, builder.length, textPaint, widthPx)
+                .obtain(builder, 0, builder.length, textPaint, layoutWidth)
                 .setAlignment(align)
                 .setTextDirection(direction)
                 .setLineSpacing(0f, 1f)
@@ -133,7 +145,7 @@ class OutlineSubtitleView(context: Context) : View(context) {
                 // color/background spans.
                 val borderText = stripColorSpans(builder)
                 StaticLayout.Builder
-                    .obtain(borderText, 0, borderText.length, borderPaint, widthPx)
+                    .obtain(borderText, 0, borderText.length, borderPaint, layoutWidth)
                     .setAlignment(align)
                     .setTextDirection(direction)
                     .setLineSpacing(0f, 1f)
@@ -411,13 +423,25 @@ class OutlineSubtitleView(context: Context) : View(context) {
 
         val placed = placedBitmaps
         val sizedBitmaps = flowBitmaps
-        val y = flowHeight
+        val bgAlpha = (backgroundOpacity.coerceIn(0f, 1f) * 255f).toInt()
+        // Padding scales with the font, not with the whole block height, so a
+        // two-line or three-line cue keeps a normal background border.
+        val pad = subtitleBackgroundPad(textSizePx)
+        // Each flow block with a background advances by its padding as well.
+        var y = flowHeight
+        if (bgAlpha > 0) {
+            for (block in textBlocks) {
+                if (block.top == null) y += pad * 2f
+            }
+        }
 
         val startY = ((height * (1f - bottomPaddingFraction)) - y).coerceAtLeast(0f)
-        var drawY = startY
+        // Shift the flow by one padding so the last background box ends exactly
+        // at the bottom margin instead of one padding above or below it.
+        val hasFlowBackground = bgAlpha > 0 && textBlocks.any { it.top == null }
+        var drawY = startY + if (hasFlowBackground) pad else 0f
         val cx = width / 2f
 
-        val bgAlpha = (backgroundOpacity.coerceIn(0f, 1f) * 255f).toInt()
         if (bgAlpha > 0) backgroundPaint.color = (bgAlpha shl 24) or 0x000000
 
         // Hit-test band via the shared decision helper: only bottom-flow
@@ -427,7 +451,6 @@ class OutlineSubtitleView(context: Context) : View(context) {
             val (textLayout, borderLayout) = block
             val left = block.left ?: (cx - textLayout.width / 2f)
             val top = block.top ?: drawY
-            val pad = textLayout.height * 0.18f
             if (bgAlpha > 0) {
                 // M1: box the real line bounds of every line (getLineLeft /
                 // getLineRight), which follow RTL and per-line alignment.

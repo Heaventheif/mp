@@ -35,6 +35,16 @@ TEST_CONFIGS = {
     "app": """dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+}
+
+android {
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 """,
     "core/model": """dependencies {
@@ -110,6 +120,17 @@ android {
 """,
     "feature/player-video": """dependencies {
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+}
+
+android {
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 """,
     "media/audio-dsp": """dependencies {
@@ -275,7 +296,8 @@ def overlay_tests(project: Path) -> list[str]:
         shutil.copytree(module_dir, target, dirs_exist_ok=True)
         build_file = target / "build.gradle.kts"
         build_file.write_text(
-            build_file.read_text(encoding="utf-8") + "\n" + TEST_CONFIGS[rel],
+            build_file.read_text(encoding="utf-8") + "\n" + TEST_CONFIGS[rel]
+            + "\ntasks.withType<Test>().configureEach {\n    maxHeapSize = \"768m\"\n}\n",
             encoding="utf-8",
         )
         modules.append(rel)

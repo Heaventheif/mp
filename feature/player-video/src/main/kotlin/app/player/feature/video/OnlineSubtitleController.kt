@@ -90,14 +90,24 @@ class OnlineSubtitleController(
         searchJob = scope.launch {
             try {
 
-                val m = meta ?: withTimeoutOrNull(4_000) {
-                    deps.collectMetadata(
-                        videoUri, videoName,
-                        deps.findLibraryEntity(videoUri.toString())
-                    )
-                }?.also { meta = it }
+                // Read the setting first: a disabled fingerprint must not open
+                // the video file for hashing at all.
+                val sendFingerprint = deps.sendFingerprintEnabled()
+                val cached = meta
+                val m = if (cached != null && (cached.hash != null || !sendFingerprint)) {
+                    cached
+                } else {
+                    // A cached no-hash result is recomputed once the setting turns on.
+                    withTimeoutOrNull(4_000) {
+                        deps.collectMetadata(
+                            videoUri, videoName,
+                            deps.findLibraryEntity(videoUri.toString()),
+                            includeHash = sendFingerprint
+                        )
+                    }?.also { meta = it } ?: cached
+                }
 
-                val mToSend = if (deps.sendFingerprintEnabled()) m else m?.copy(hash = null)
+                val mToSend = if (sendFingerprint) m else m?.copy(hash = null)
 
                 val langs = searchLangs(deps.preferredSubLanguage())
                 if (forceRefresh) lastSearchCache.remove(cacheKey())

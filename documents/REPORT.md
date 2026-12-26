@@ -1,15 +1,17 @@
 # fs_media — Report
 
-Current phase: **Deep review follow-up, L2 VERIFIED**.
-Phase revision: source `1.8.3`, test package `7` (build-file hashes unchanged).
-No APK build performed (per AGENT.md).
+Current phase: **Fix-prompts phase, L2 VERIFIED by module runs**.
+Phase revision: source `1.8.3`, test package `9` (build-file hashes unchanged).
+Debug/release APK builds were not run in this phase.
 
 ## What is true now
 
-- R1 deep-review fixes (H1-H7, M1-M16, L1-L11) compile; full test package
-  passes: binding OK (source 1.8.3, package 7, 30 build files), **362 tests,
-  0 failed, 0 skipped**, BUILD SUCCESSFUL in 2m 46s (V-40). No compile errors
-  in the changed modules.
+- All 16 fix prompts from `fs_media_fix_prompts.md` are implemented (see CHANGES.md): preamp ceiling 600 mB, Hz band labels, relay script deleted, consent-first bulk delete with deferred SAF keys, play() persistence isolation, detached blocking probe timeouts, tight positioned subtitles, separate simultaneous cues, combined ASS override parsing + drawing strip, Android 14 partial media access + reselect UI, atomic manual voice+pitch live path, native-pitch ownership gate after format fallback, fingerprint gating before hashing, overflow-menu focus fix, settings empty-save/token keyboard, RTL drawer hairline.
+- L2 module runs on the rebuilt toolchain (`~/toolchain`): media/audio-dsp + media/subtitle + core/model 134, data/library 31, feature/player-audio 12, media/player + media/player-client + feature/player-video 116, app + data/prefs + feature/library 67, data/online + core/database 16 = **376 tests, 0 failed, 0 skipped** (V-44..V-49). `check_architecture.py` OK (V-50).
+- After comparing with another attempt (`fs.zip`, old base, 5/16 prompts fixed) its strengths were ported: delete/SAF test seams in AndroidMediaActions, skipped row query at the stuck-probe cap, persistPlaySession helper, and regression tests for prompts 4, 5, 6, 10 and 13. Re-run: 393 tests, 0 failed (V-52..V-55).
+- Earlier phases (historical): full suite 365 tests (V-42), debug APK build (V-43).
+
+- L0-review fixes BUG-46..BUG-51 are implemented and passed Gradle module runs for the changed modules (V-63..V-66, 162 tests, 0 failed). Untouched modules keep earlier runs. BUG-39..BUG-45 still need a full Gradle test run (V-59..V-61; `ISSUES.md` TEST-1).
 - H2/BUG-21 is finished as a fail-fast path: `hasPlatformAudioDecoder` probes
   audio tracks on the IO scope and `TranscodeSessionBridge` fails with
   `audio_decoder_unsupported` + playWithoutAudio before starting the service
@@ -49,7 +51,8 @@ No APK build performed (per AGENT.md).
 ## What is NOT true or unverified
 
 - L3/L4 runtime and device behavior are NOT RUN (no emulator/device); L5
-  release build is NOT RUN (not authorized under AGENT.md).
+  release build is NOT RUN. The debug APK (V-43) was not installed or run on a
+  device.
 - The toolchain lives under `~/toolchain` (chat home, not the source tree); a
   fresh sandbox must install JDK/Android SDK again to rerun L2 (V-37..V-40).
   Full suite needs the reduced JVM memory flags recorded in VERIFICATION.md.
@@ -66,6 +69,12 @@ No APK build performed (per AGENT.md).
 
 | Unit | Scope | Status |
 |---|---|---|
+| FP-1 | Prompts 1-3 (preamp, EQ labels, relay script) | L2 VERIFIED (module runs V-44) |
+| FP-2 | Prompt 4 (consent-first bulk delete, in-flight locks) | L2 VERIFIED (app/data/library 98 tests) |
+| FP-3 | Prompts 5-6 (play persistence, probe timeouts) | L2 VERIFIED (V-45, V-47) |
+| FP-4 | Prompts 7-9 (subtitle layout, simultaneous cues, ASS overrides) | L2 VERIFIED (V-44, V-47) |
+| FP-5 | Prompts 10-12 (partial access, manual pitch, double-pitch gate) | L2 VERIFIED (V-44, V-47, V-48); device checks pending |
+| FP-6 | Prompts 13-16 (fingerprint gate, menu focus, settings, RTL drawer) | L2 VERIFIED (compiled; V-48) |
 | P0-fix | 6 main-source compile errors fixed | IMPLEMENTED |
 | P0-tests | 3 test compile errors + inverted SortDirectionTest fixed | IMPLEMENTED |
 | P1.1 | BipolarBandSlider (enabled/sync/zeroFraction/stale closures) + merge enabled/preamp | IMPLEMENTED |
@@ -74,7 +83,8 @@ No APK build performed (per AGENT.md).
 | P1.4 | pitch chain generation guard + playback looper, IO retry dispatch, retry feedback | IMPLEMENTED |
 | P1.5 | case-insensitive tags, identity index cache, real ink-width box, hit-band helper, reset on early return | IMPLEMENTED |
 | P2 | VideoTopBar/MiniPlayerBar responsive, SubtitleDelaySheet width, Settings FlowRow, preview clip, friendly codec names, rotate default, coordinator reset | IMPLEMENTED |
-| P3 | 6 regression tests, manifest re-bind (package 6), Tests/README 13 modules, licenses/notices hygiene, documents corrections | IMPLEMENTED |
+| P3 | 6 regression tests, manifest re-bind (package 6), Tests/README 13 modules, licenses/notices hygiene, documents corrections | IMPLEMENTED (superseded by later phases; full suite V-42) |
+| L0-1 | L0-review fixes BUG-46..BUG-51 (pitch reload gate, rename journal, per-video style reset, background pad, probe/transcode/delete edge items); package 10 | L2 VERIFIED (V-63..V-66, 162 tests; device checks pending) |
 | F1 | Five remaining review defects (strings, subtitle render, weak cache, video transfer, externalPlay gating) | L2 VERIFIED (compiled; suite passed) |
 | F2 | Compile blockers found by Gradle + test-package fixes; package 7 | L2 VERIFIED (343 tests passed) |
 | F3 | AUDIT-F3 P0/P1 bug fixes + selected low items + 4 new regression cases | L2 VERIFIED (347 tests passed, V-29) |
@@ -85,9 +95,8 @@ No APK build performed (per AGENT.md).
 ## Top blockers
 
 1. No L3/L4 device checks yet (no emulator/device).
-2. Toolchain is temporary in `/tmp`; reinstall needed in a fresh sandbox.
-3. `RISK-2` — bundled license texts still need an upstream diff on the release
-   host.
+2. L3/L4 device checks for the new fixes (partial access, consent cancel on device, audio pitch, subtitles) are still NOT RUN; git history is unavailable in this sandbox.
+3. L0-review fixes passed module runs V-63..V-66 (162 tests, 0 failed); BUG-39..BUG-45 tests and a full-suite rerun remain (`ISSUES.md` TEST-1). Device checks for the new fixes are pending.
 
 Links: [ARCHITECTURE.md](ARCHITECTURE.md) · [ISSUES.md](ISSUES.md) ·
 [VERIFICATION.md](VERIFICATION.md) · [CHANGES.md](CHANGES.md) ·

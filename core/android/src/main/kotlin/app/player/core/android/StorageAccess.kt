@@ -23,6 +23,11 @@ object StorageAccessChecker {
     }
 
     fun scopedStorageFallbackPermissions(): Array<String> = when {
+        Build.VERSION.SDK_INT >= 34 -> arrayOf(
+            Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_AUDIO,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        )
         Build.VERSION.SDK_INT >= 33 -> arrayOf(
             Manifest.permission.READ_MEDIA_VIDEO,
             Manifest.permission.READ_MEDIA_AUDIO
@@ -41,7 +46,25 @@ object StorageAccessChecker {
         Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()
 
     fun hasAnyMediaPermission(context: Context): Boolean =
-        hasAllFilesAccess(context) || scopedStorageFallbackPermissions().any { granted(context, it) }
+        hasAllFilesAccess(context) ||
+            hasPartialVideoAccess(context) ||
+            scopedStorageFallbackPermissions().any { granted(context, it) }
+
+    /** Android 14+ partial access: only user-selected videos are readable. */
+    fun hasPartialVideoAccess(context: Context): Boolean =
+        Build.VERSION.SDK_INT >= 34 &&
+            granted(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) &&
+            !granted(context, Manifest.permission.READ_MEDIA_VIDEO)
+
+    /** Re-opens the Android 14+ photo/video picker to change the selected videos. */
+    fun videoReselectPermissions(): Array<String> = when {
+        Build.VERSION.SDK_INT >= 34 -> arrayOf(
+            Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        )
+        Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_VIDEO)
+        else -> requiredMediaPermissions()
+    }
 
     fun hasScopedMediaPermission(context: Context, type: MediaType): Boolean {
         val perms = when (type) {

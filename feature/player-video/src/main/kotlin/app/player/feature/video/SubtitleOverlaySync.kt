@@ -83,17 +83,18 @@ internal fun SubtitleOverlaySync(
         launch { conn.isPlaying.collect { if (it) wake.trySend(Unit) } }
         launch { conn.positionMs.collect { wake.trySend(Unit) } }
         try {
-            var last: String? = "\u0000"
+            var last: List<String>? = null
             while (true) {
 
                 val posAdjusted = controllerBridge.currentPositionMs() - subDelayUs / 1000
-                val text = conn.externalSubtitleTextAt(posAdjusted)
-                if (text != last) {
-                    last = text
-                    hasCues.value = text != null
+                val entries = conn.externalSubtitleEntriesAt(posAdjusted)
+                if (entries != last) {
+                    last = entries
+                    hasCues.value = entries.isNotEmpty()
 
-                    val cues = if (text == null) emptyList()
-                    else listOf(SubtitleCue(text = text))
+                    // One SubtitleCue per active entry: a top-aligned {\an8} sign
+                    // keeps its placement instead of moving bottom dialogue too.
+                    val cues = entries.map { SubtitleCue(text = it) }
                     lastExternalCues.value = cues
                     subtitleViewRef.value?.setCues(cues)
                 }

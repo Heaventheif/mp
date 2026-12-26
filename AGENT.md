@@ -313,39 +313,42 @@ separately; success at one level does not imply success at a higher level.
   authorization, unavailable dependency, or an actual code failure.
 - Never infer Android/device correctness from JVM-only tests.
 
-### Test separation policy
+### Test location policy
 
-Tests are kept OUT of the source  Placed in a /Tests folder
+All tests are saved inside the project, in the single `Tests/` folder at the project
+root. Never export them to an external folder or a separate test package.
 
-- **Location.** All tests belong in the external package
-  `<project>-<version>-tests.zip` (with its own `README.md` and runner, for example
-  `run-tests.py`). This covers Kotlin JVM tests, instrumentation tests, test-fixture
-  modules, tooling self-tests, native (C/C++) host tests, and decoder or media
-  harnesses. Never add `src/test/`, `src/androidTest/`, test fixtures, self-test
-  scripts, or probe/harness sources to the source tree.
-- **What stays in the source tree.** Build and gate tooling that the build itself
-  needs (boundary checks, dependency-map tools, license and ELF checks) stays. Tests
-  OF that tooling go to the test package. The source root may keep one short
-  `TESTS.md` pointer to the test package; it is not a report and holds no results.
+- **Location.** `Tests/` holds Kotlin JVM tests, instrumentation tests, test fixtures,
+  tooling self-tests, native (C/C++) host tests, decoder or media harnesses, probe
+  scripts, `README.md`, and the runner (for example `run-tests.py`). Create the folder
+  if it does not exist.
+- **Layout.** Mirror the module paths and packages inside `Tests/` (for example
+  `Tests/<module>/test/...` and `Tests/<module>/androidTest/...`) so each test is
+  easy to match with the code it covers.
+- **No scattering.** Never add `src/test/`, `src/androidTest/`, test fixtures,
+  self-test scripts, or harness sources anywhere outside `Tests/`.
+- **Build tooling.** Build and gate tooling that the build itself needs (boundary
+  checks, dependency-map tools, license and ELF checks) stays where it is. Tests OF
+  that tooling go to `Tests/`.
 - **Writing tests.** New and updated regression tests (including those required by
-  "Test requirements" above) are written into the test package layout, not into the
-  source modules. When a task changes tests, deliver the updated test package.
-- **Independence of the build.** Main sources must configure and compile without any
-  test source set or test-only module present. If a build file depends on a test-only
-  module or file, record a `TEST` issue and fix it in a separately scoped unit.
-- **Version binding.** The test package declares the source version and build-file
-  hashes it was written for and refuses to run on a mismatch. Whenever source
-  behavior, package names, module paths, or public signatures change, update the test
-  package in the same task or record a `TEST` issue in `documents/ISSUES.md`. A stale
-  test package is a blocker for claiming L2 verification.
-- **Running.** Run the package's runner against the source tree or its ZIP. Record in
-  `documents/VERIFICATION.md` the exact command, the source version, the test-package
-  version, and the real counts and outcome from that run.
-- **Package unavailable.** If the test package is missing, mark the affected
-  verification `BLOCKED`. Do not recreate old tests inside the source tree and do not
-  report a pass.
+  "Test requirements" above) are written directly into `Tests/`.
+- **Independence of the build.** Main sources must configure and compile even if
+  `Tests/` is removed. If a build file depends on anything in `Tests/`, record a
+  `TEST` issue and fix it in a separately scoped unit.
+- **Keeping tests current.** Whenever source behavior, package names, module paths,
+  or public signatures change, update `Tests/` in the same task or record a `TEST`
+  issue in `documents/ISSUES.md`. Stale tests block any claim of L2 verification.
+- **Running.** Use the runner in `Tests/`. It may stage files in a temporary working
+  copy, but it must never copy tests into the module source folders, and the saved
+  tests always remain in `Tests/`. Record in `documents/VERIFICATION.md` the exact
+  command, the source version, and the real counts and outcome.
+- **Missing tests.** If `Tests/` or a required test is missing, mark the affected
+  verification `BLOCKED` and do not report a pass.
+- **Existing external package.** If an older `<project>-<version>-tests.zip` is
+  available, move its contents into `Tests/` as its own change unit, without
+  overwriting newer files. Do not delete the old package without user approval.
 - **Source-only verification.** Compile and static checks that need no test sources
-  may run on the source tree; they never substitute for the test package results.
+  never substitute for test results.
 
 ## 13. Documentation and Reports
 
@@ -464,21 +467,18 @@ Tests are kept OUT of the source  Placed in a /Tests folder
 - Deliver a clean source-code ZIP only when the task asks for a source archive or
   project delivery.
 - Use the project name and version in the archive filename when known.
-- The source archive never contains tests (see "Test separation policy"). Tests are
-  delivered as a separate `<project>-<version>-tests.zip` only when tests were created,
-  changed, or requested.
+- The source archive includes the whole `Tests/` folder. Do not create a separate
+  tests archive.
 - Include source code, resources, assets, Gradle Wrapper files, settings/build files,
-  version catalogs, and the whole `documents/` report set (section 13).
+  version catalogs, the `Tests/` folder, and the whole `documents/` report set (section 13).
 - Exclude `.git/`, `.gradle/`, `.kotlin/`, `.cache/`, `.idea/`, `build/`,
   `*/build/`, `local.properties`, temporary files, logs, APK/AAB files, and generated
   artifacts unless a specific generated file is required to build the source.
 - Before delivery, run `unzip -t` and inspect `unzip -l`.
 - Confirm required project files are present and excluded files are absent.
-- Also confirm the source archive has no test material: `unzip -l` must show no
-  `src/test/`, `src/androidTest/`, test-fixture modules, self-test scripts, or
-  harness sources. Remove any found and record the cleanup.
-- When delivering a test package, run `unzip -t` and `unzip -l` on it too, and check
-  that its declared source version matches the delivered source archive.
+- Also confirm that `unzip -l` shows the tests under `Tests/` and no `src/test/`,
+  `src/androidTest/`, or other test material outside it. Move any stray test into
+  `Tests/` (never delete it) and record the cleanup.
 - Do not create or link a ZIP unless it was actually created and its exact path
   verified.
 
@@ -528,4 +528,5 @@ Tests are kept OUT of the source  Placed in a /Tests folder
     UNLESS THE EVIDENCE EXISTS.
 16. NEVER MARK AN ISSUE FIXED SOLELY BECAUSE CODE WAS EDITED.
 17. KEEP REQUIREMENTS TRACEABLE TO IMPLEMENTATION, TESTS, OR DOCUMENTED BLOCKERS.
-18. TESTS LIVE ONLY IN THE SEPARATE /TESTS FOLDER; NEVER PLACE THEM IN THE SOURCE CODES FILES RANDOMLY 
+18. SAVE ALL TESTS IN THE PROJECT'S `Tests/` FOLDER; NEVER PLACE THEM ELSEWHERE IN
+    THE SOURCE TREE OR EXPORT THEM OUTSIDE THE PROJECT.

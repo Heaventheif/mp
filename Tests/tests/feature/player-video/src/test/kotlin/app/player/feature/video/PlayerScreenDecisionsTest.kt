@@ -37,6 +37,30 @@ class PlayerScreenDecisionsTest {
     }
 
     @Test
+    fun `saving the global size and color clears older per-video overrides`() {
+        val base = SubtitleStyle(sizeFraction = 0.06f, textColor = 0xFF00FF00.toInt())
+        val state = VideoSubtitleUiState(subSize = 0.09f, subColor = 0xFF0000FF.toInt())
+
+        // Opening the sheet shows the old overrides; resetting them to the global
+        // values must clear the override instead of keeping the stale 0.09f.
+        val reset = state.withStyleSavedForVideo(base.copy(backgroundOpacity = 0.5f), base)
+        assertNull(reset.subSize)
+        assertNull(reset.subColor)
+
+        // A value that differs from the global one is still kept as an override.
+        val changed = state.withStyleSavedForVideo(base.copy(sizeFraction = 0.08f), base)
+        assertEquals(0.08f, changed.subSize!!, 0.0001f)
+        assertNull(changed.subColor)
+    }
+
+    @Test
+    fun `background padding scales with font size not with block height`() {
+        assertEquals(subtitleBackgroundPad(40f), subtitleBackgroundPad(40f), 0f)
+        assertEquals(subtitleBackgroundPad(40f) * 2f, subtitleBackgroundPad(80f), 0.0001f)
+        assertEquals(7.2f, subtitleBackgroundPad(40f), 0.0001f)
+    }
+
+    @Test
     fun `hit band covers only bottom-flow blocks`() {
         val band = subtitleHitBand(
             listOf(

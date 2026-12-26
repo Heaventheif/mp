@@ -77,6 +77,7 @@
     <string name="delete_path_hint">النسخة التي ستُحذف: %1$s</string>
     <string name="delete_many_copies_hint">بعض التحديدات تجمع نسخاً مكررة مخفية. وسّع «إظهار النسخ المكررة» أولاً لتعرف أي مسارات ستُحذف.</string>
     <string name="delete_failed">تعذر حذف الملف</string>
+    <string name="delete_cancelled">أُلغي الحذف</string>
 
 
     <string name="info_name">الاسم</string>
