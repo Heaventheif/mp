@@ -16,6 +16,9 @@ class PlayerSurfaceBinder internal constructor(
 
     private val surfaces = mutableListOf<PlayerView>()
 
+    /** While set, only this view shows video (floating window). */
+    private var exclusive: PlayerView? = null
+
     private val _cues = MutableStateFlow<List<SubtitleCue>>(emptyList())
 
     val cues: StateFlow<List<SubtitleCue>> = _cues.asStateFlow()
@@ -29,7 +32,7 @@ class PlayerSurfaceBinder internal constructor(
 
     internal fun onConnected(c: MediaController) {
         synchronized(this) {
-            surfaces.forEach { v -> v.player = c }
+            surfaces.forEach { v -> if (exclusive == null || v === exclusive) v.player = c }
             runCatching { c.addListener(cueObserver) }
         }
     }
@@ -45,13 +48,31 @@ class PlayerSurfaceBinder internal constructor(
     }
 
     fun attachSurface(view: PlayerView) {
-        controller()?.let { view.player = it }
-        synchronized(this) { if (view !in surfaces) surfaces += view }
+        synchronized(this) {
+            if (exclusive == null) controller()?.let { view.player = it }
+            if (view !in surfaces) surfaces += view
+        }
+    }
+
+    /** Moves video output to [view] until it is detached; other surfaces stay registered. */
+    fun attachExclusive(view: PlayerView) {
+        synchronized(this) {
+            exclusive = view
+            surfaces.forEach { if (it !== view) it.player = null }
+            if (view !in surfaces) surfaces += view
+            controller()?.let { view.player = it }
+        }
     }
 
     fun detachSurface(view: PlayerView) {
-        if (view.player != null) view.player = null
-        synchronized(this) { surfaces -= view }
+        synchronized(this) {
+            if (view.player != null) view.player = null
+            surfaces -= view
+            if (exclusive === view) {
+                exclusive = null
+                controller()?.let { c -> surfaces.forEach { it.player = c } }
+            }
+        }
     }
 
     fun currentPositionMs(): Long = controller()?.currentPosition ?: 0L

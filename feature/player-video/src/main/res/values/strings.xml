@@ -70,4 +70,10 @@
     <string name="unlock">فك القفل</string>
     <string name="value_multiplier">×%s</string>
     <string name="value_multiplier_suffix">%s×</string>
+    <string name="floating_video">نافذة عائمة</string>
+    <string name="floating_back_10">رجوع 10 ثوانٍ</string>
+    <string name="floating_forward_10">تقدم 10 ثوانٍ</string>
+    <string name="floating_close">إغلاق</string>
+    <string name="floating_hint">نقرتان للعودة، ضغطة مطولة للإغلاق</string>
+    <string name="floating_permission_needed">فعّل إذن «الظهور فوق التطبيقات» ثم أعد المحاولة</string>
 </resources>

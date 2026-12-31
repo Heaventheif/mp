@@ -62,6 +62,7 @@ internal fun VideoTopBar(
     onBack: () -> Unit,
     onToggleVideoBackgroundAudio: () -> Unit,
     onEnterPip: () -> Unit,
+    onEnterFloating: () -> Unit,
     onLock: () -> Unit,
     onOpenSheet: (VideoSheetsState.() -> Unit) -> Unit
 ) {
@@ -183,6 +184,10 @@ internal fun VideoTopBar(
                                 stringResource(R.string.pip)
                             ) { onShowMenu(false); onEnterPip() }
                         }
+                        MenuEntry(
+                            AppIcons.Pip,
+                            stringResource(R.string.floating_video)
+                        ) { onShowMenu(false); onEnterFloating() }
                         MenuEntry(
                             AppIcons.Fullscreen,
                             stringResource(R.string.aspect)

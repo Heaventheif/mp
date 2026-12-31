@@ -21,6 +21,15 @@ internal class PlaybackGraph(
 
     internal val pipState: PipStateHolder = PipStateHolder()
 
+    internal val floatingState = app.player.feature.video.floating.FloatingVideoState()
+
+    internal val connections: app.player.feature.video.floating.SharedResource<PlayerConnection> by lazy {
+        app.player.feature.video.floating.SharedResource(
+            create = { newPlayerConnection(data.appContext).also { rootHost.bindPlayerConnection(it) } },
+            release = { rootHost.unbindPlayerConnection(it); it.release() }
+        )
+    }
+
     internal val rootHost: RootHostGate = object : RootHostGate {
 
         @Volatile

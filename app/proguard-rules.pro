@@ -12,7 +12,7 @@
 -keep class app.player.core.database.*Entity { *; }
 -dontwarn androidx.room.paging.**
 
--keep class io.github.anilbeesetti.nextlib.media3ext.ffdecoder.** { *; }
+-keep class dev.nextplayer.ffmpeg.** { *; }
 -keep class androidx.media3.decoder.av1.Libdav1dVideoRenderer { *; }
 -keep class androidx.media3.decoder.av1.Dav1dLibrary { *; }
 -keep class androidx.media3.decoder.av1.Dav1dDecoder { *; }

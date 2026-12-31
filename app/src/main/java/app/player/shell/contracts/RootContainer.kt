@@ -38,6 +38,10 @@ interface RootContainer {
 
     fun newPlayerConnection(context: android.content.Context): PlayerConnection
 
+    fun acquireUiConnection(): PlayerConnection
+    fun releaseUiConnection()
+    val floatingState: app.player.feature.video.floating.FloatingVideoState
+
     fun mediaActionsGate(): MediaActions
 
     fun videoPlayerDeps(): VideoPlayerDeps

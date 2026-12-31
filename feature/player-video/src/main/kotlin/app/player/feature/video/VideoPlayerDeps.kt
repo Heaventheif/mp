@@ -10,6 +10,8 @@ class VideoPlayerDeps(
 
     val pip: PipStateHolder,
 
+    val floating: app.player.feature.video.floating.FloatingVideoState,
+
     val pipReceiverComponent: (Context) -> ComponentName,
 
     val onlineSubtitleFeature: OnlineSubtitleFeature

@@ -125,6 +125,10 @@ class MainActivity : AppCompatActivity() {
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         pip.setInPip(isInPictureInPictureMode)
+        // Dismissing the PiP window can report this after onStop, which skipped the pause.
+        if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            leavePause.pauseVideoIfPlaying(pip, videoBackgroundAudio)
+        }
     }
 
     override fun onResume() {

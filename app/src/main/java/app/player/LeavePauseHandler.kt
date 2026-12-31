@@ -16,7 +16,7 @@ class LeavePauseHandler(
 
     fun pauseVideoIfPlaying(pip: PipStateHolder, videoBackgroundAudio: Boolean?) {
 
-        if (pip.inPip.value) return
+        if (pip.inPip.value || container.floatingState.active.value) return
         // onUserLeaveHint can fire before onPictureInPictureModeChanged(true) is dispatched.
         if (android.os.Build.VERSION.SDK_INT >= 24 && activity.isInPictureInPictureMode) return
         // Wait for the stored setting before deciding to pause or keep playing.

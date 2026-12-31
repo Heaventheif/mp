@@ -70,4 +70,10 @@
     <string name="unlock">Unlock</string>
     <string name="value_multiplier">×%s</string>
     <string name="value_multiplier_suffix">%s×</string>
+    <string name="floating_video">Floating window</string>
+    <string name="floating_back_10">Back 10 seconds</string>
+    <string name="floating_forward_10">Forward 10 seconds</string>
+    <string name="floating_close">Close</string>
+    <string name="floating_hint">Double-tap to return, long-press to close</string>
+    <string name="floating_permission_needed">Allow “Display over other apps”, then try again</string>
 </resources>

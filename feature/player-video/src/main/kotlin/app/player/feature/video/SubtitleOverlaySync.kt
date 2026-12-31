@@ -14,6 +14,7 @@ import app.player.playback.client.PlayerVideoSize
 import app.player.playback.client.SubtitleCue
 import app.player.playback.client.PlayerConnection
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -77,46 +78,14 @@ internal fun SubtitleOverlaySync(
             return@LaunchedEffect
         }
 
-        val wake = Channel<Unit>(capacity = 1)
-
-        launch { conn.isPlaying.collect { if (it) wake.trySend(Unit) } }
-        launch { conn.positionMs.collect { wake.trySend(Unit) } }
-        try {
-            var last: List<String>? = null
-            while (true) {
-
-                val posAdjusted = controllerBridge.currentPositionMs() - subDelayUs / 1000
-                val entries = conn.externalSubtitleEntriesAt(posAdjusted)
-                if (entries != last) {
-                    last = entries
-                    hasCues.value = entries.isNotEmpty()
-
-                    // One SubtitleCue per active entry: a top-aligned {\an8} sign
-                    // keeps its placement instead of moving bottom dialogue too.
-                    val cues = entries.map { SubtitleCue(text = it) }
-                    lastExternalCues.value = cues
-                    subtitleViewRef.value?.setCues(cues)
-                }
-                if (controllerBridge.isPlayingNow()) {
-                    // Sleep until the next cue start/end transition instead of
-                    // polling every 100 ms; position/state flows wake us early
-                    // on seek, pause, delay or speed changes.
-                    val next = conn.externalSubtitleNextBoundaryMs(posAdjusted)
-                    val speed = conn.speed.value.takeIf { it > 0f } ?: 1f
-                    val waitMs = if (next != null) {
-                        ((next - posAdjusted) / speed).toLong().coerceIn(10L, 400L)
-                    } else {
-                        400L
-                    }
-                    withTimeoutOrNull(waitMs) { wake.receive() }
-                } else {
-
-                    wake.receive()
-                }
+        runExternalSubtitleLoop(
+            conn, subDelayUs,
+            onEntriesPresent = { hasCues.value = it },
+            onCues = {
+                lastExternalCues.value = it
+                subtitleViewRef.value?.setCues(it)
             }
-        } finally {
-            wake.close()
-        }
+        )
     }
 
     // Clear only on full disposal; a restarting effect would race with restored embedded cues.
@@ -164,4 +133,53 @@ internal fun defaultSubtitleBottom(
     }
     val gapBelow = (boxH - frameH) / 2f
     return ((gapBelow + defaultBottomFraction * frameH) / boxH).coerceIn(0f, 0.95f)
+}
+
+/** External-subtitle timing loop, shared by the full-screen player and the floating window. */
+internal suspend fun runExternalSubtitleLoop(
+    conn: PlayerConnection,
+    subDelayUs: Long,
+    onCues: (List<SubtitleCue>) -> Unit,
+    onEntriesPresent: (Boolean) -> Unit = {}
+): Unit = coroutineScope {
+    val controllerBridge = conn.bridge
+    val wake = Channel<Unit>(capacity = 1)
+
+    launch { conn.isPlaying.collect { if (it) wake.trySend(Unit) } }
+    launch { conn.positionMs.collect { wake.trySend(Unit) } }
+    try {
+        var last: List<String>? = null
+        while (true) {
+
+            val posAdjusted = controllerBridge.currentPositionMs() - subDelayUs / 1000
+            val entries = conn.externalSubtitleEntriesAt(posAdjusted)
+            if (entries != last) {
+                last = entries
+                onEntriesPresent(entries.isNotEmpty())
+
+                // One SubtitleCue per active entry: a top-aligned {\an8} sign
+                // keeps its placement instead of moving bottom dialogue too.
+                val cues = entries.map { SubtitleCue(text = it) }
+                onCues(cues)
+            }
+            if (controllerBridge.isPlayingNow()) {
+                // Sleep until the next cue start/end transition instead of
+                // polling every 100 ms; position/state flows wake us early
+                // on seek, pause, delay or speed changes.
+                val next = conn.externalSubtitleNextBoundaryMs(posAdjusted)
+                val speed = conn.speed.value.takeIf { it > 0f } ?: 1f
+                val waitMs = if (next != null) {
+                    ((next - posAdjusted) / speed).toLong().coerceIn(10L, 400L)
+                } else {
+                    400L
+                }
+                withTimeoutOrNull(waitMs) { wake.receive() }
+            } else {
+
+                wake.receive()
+            }
+        }
+    } finally {
+        wake.close()
+    }
 }

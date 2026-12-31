@@ -37,25 +37,34 @@ fun AppRoot(
     val context = LocalContext.current
 
     val conn = remember {
-        container.newPlayerConnection(context)
-            .also { container.rootHost.bindPlayerConnection(it) }
+        // Coming back from the floating window: show the player before the nav host
+        // could treat the video as playing off-screen.
+        if (container.floatingState.consumeReturnRequest() && backStack.current != Screen.VideoPlayer) {
+            backStack.push(Screen.VideoPlayer)
+        }
+        container.acquireUiConnection()
     }
 
     val mediaActions = container.mediaActionsGate()
 
     LaunchedEffect(conn) { suspendCatching { conn.connect() } }
     DisposableEffect(conn) {
-        onDispose {
-            container.rootHost.unbindPlayerConnection(conn)
-            conn.release()
-        }
+        onDispose { container.releaseUiConnection() }
     }
 
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, conn) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
-                androidx.lifecycle.Lifecycle.Event.ON_START -> conn.setUiVisible(true)
+                androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                    conn.setUiVisible(true)
+                    // The activity is visible again: the video goes back to the full player.
+                    if (container.floatingState.active.value) {
+                        app.player.feature.video.floating.FloatingVideoService.stop(context)
+                    }
+                    // A surviving activity never re-reads the request; do not let it go stale.
+                    container.floatingState.consumeReturnRequest()
+                }
                 androidx.lifecycle.Lifecycle.Event.ON_STOP -> conn.setUiVisible(false)
                 else -> Unit
             }

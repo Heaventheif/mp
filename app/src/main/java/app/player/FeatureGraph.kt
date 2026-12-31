@@ -93,6 +93,7 @@ internal class FeatureGraph(
                 }
             },
             pip = playback.pipState,
+            floating = playback.floatingState,
             pipReceiverComponent = pipReceiverComponent,
             onlineSubtitleFeature = onlineSubtitleFeature
         )

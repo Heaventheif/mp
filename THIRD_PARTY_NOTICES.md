@@ -2,11 +2,10 @@
 
 | المكوّن | الرخصة |
 |---|---|
-| NextLib (مع مكتبات FFmpeg المعاد بناؤها) | GPL-3.0 ([LICENSE](LICENSE)) |
-| FFmpeg 6.0 | LGPL-3.0 أو أحدث (مبني بخيار `--enable-version3`، [النص](licenses/LGPL-3.0.txt)) |
+| nextffmpeg (مع مكتبات FFmpeg المعاد بناؤها) | GPL-3.0 ([LICENSE](LICENSE)) |
+| FFmpeg 9.0.1 | LGPL-3.0 أو أحدث ([النص](licenses/LGPL-3.0.txt)) |
 | AndroidX و Media3 و Compose | Apache-2.0 |
 | dav1d | BSD-2-Clause |
-| libvpx | BSD-3-Clause |
 | Signalsmith Stretch / Linear | MIT (النصان أدناه) |
 
 ## Signalsmith Stretch

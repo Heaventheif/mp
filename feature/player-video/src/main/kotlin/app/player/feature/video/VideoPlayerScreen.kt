@@ -274,6 +274,19 @@ fun VideoPlayerScreen(
         }
     }
 
+    val enterFloating = {
+        if (!app.player.feature.video.floating.FloatingVideoService.hasPermission(context)) {
+            app.player.feature.video.floating.FloatingVideoService.requestPermission(context)
+        } else {
+            val bottom = app.player.feature.video.floating.FloatingGeometry.frameBottom(
+                bottomState.floatValue, boxSize.width, boxSize.height, videoSize?.aspectRatio ?: (16f / 9f)
+            )
+            if (app.player.feature.video.floating.FloatingVideoService.start(context, deps.floating, bottom)) {
+                activity?.moveTaskToBack(true)
+            }
+        }
+    }
+
     val holdMode = remember { mutableIntStateOf(0) }
     val holdSpeedSetting by vm.holdSpeed.collectAsStateWithLifecycle()
     val holdSpeedState = rememberUpdatedState(holdSpeedSetting)
@@ -402,6 +415,7 @@ fun VideoPlayerScreen(
                             vm.setVideoBackgroundAudio(videoBackgroundAudio != true)
                         },
                         onEnterPip = { enterPipMode(bridge, context, deps.pip, isPlaying, pipReceiver) },
+                        onEnterFloating = { enterFloating() },
                         onLock = { locked = true; controlsVisible = true },
                         onOpenSheet = { it(sheets) }
                     )

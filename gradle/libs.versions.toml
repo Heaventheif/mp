@@ -20,7 +20,7 @@ composeBom = "2026.12.00"
 media3 = "1.11.1"
 
 media3Ext = "1.11.1-fsmedia-s3"
-nextlib = "0.8.4-fsmedia-s1"
+nextffmpeg = "9.0.1-fsmedia-s1"
 room = "2.8.5"
 datastore = "1.3.0"
 
@@ -56,7 +56,7 @@ room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 datastore = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 
-nextlib-media3ext = { module = "com.github.anilbeesetti.nextlib:nextlib-media3ext", version.ref = "nextlib" }
+nextffmpeg = { module = "dev.nextplayer:nextffmpeg", version.ref = "nextffmpeg" }
 media3-decoder-av1 = { module = "androidx.media3:media3-decoder-av1", version.ref = "media3Ext" }
 
 # --- Test-only dependencies (Phase 2); verification metadata entries required (DEBT-2 process) ---

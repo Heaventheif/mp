@@ -43,7 +43,7 @@ dependencies {
     api(libs.media3.transformer)
 
     // Software FFmpeg audio/video decoders (HEVC Main 10, VP8/VP9, audio codecs).
-    implementation(libs.nextlib.media3ext)
+    implementation(libs.nextffmpeg)
 
     implementation(libs.core.ktx)
     implementation(libs.coroutines.android)

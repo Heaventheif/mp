@@ -24,7 +24,7 @@ android {
 
         // Match :media:audio-dsp packaging so debug APKs keep ARM native libs
         // (libpitchshift.so + Media3 FFmpeg/VP9/AV1 decoders) on physical devices.
-        // NOTE: NextLib ships no armeabi-v7a FFmpeg natives, so 32-bit ARM builds
+        // NOTE: nextffmpeg ships no armeabi-v7a FFmpeg natives, so 32-bit ARM builds
         // lose the software-decoder fallback (see README requirements section).
         val abiOnly = providers.gradleProperty("abiOnly").orNull
             ?.split(",")?.map { it.trim() }

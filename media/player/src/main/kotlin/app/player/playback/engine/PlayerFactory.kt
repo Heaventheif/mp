@@ -16,9 +16,9 @@ import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer as NextFfmpegAudioRenderer
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary as NextFfmpegLibrary
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer as NextFfmpegVideoRenderer
+import dev.nextplayer.ffmpeg.FfmpegAudioRenderer as NextFfmpegAudioRenderer
+import dev.nextplayer.ffmpeg.FfmpegLibrary as NextFfmpegLibrary
+import dev.nextplayer.ffmpeg.FfmpegVideoRenderer as NextFfmpegVideoRenderer
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -30,7 +30,7 @@ import app.player.media.dsp.PitchShiftNative
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object PlayerFactory {
 
-    /** True when the NextLib FFmpeg natives loaded; without them no software renderer is registered. */
+    /** True when the nextffmpeg FFmpeg natives loaded; without them no software renderer is registered. */
     fun isFfmpegAvailable(): Boolean = NextFfmpegLibrary.isAvailable()
 
     fun create(
@@ -142,7 +142,7 @@ internal class PitchRenderersFactory(
             context, extensionRendererMode, mediaCodecSelector,
             enableDecoderFallback, audioSink, eventHandler, eventListener, out
         )
-        // NextLib is the only FFmpeg audio decoder; it ships no armeabi-v7a libs.
+        // nextffmpeg is the only FFmpeg audio decoder; it ships no armeabi-v7a libs.
         if (!NextFfmpegLibrary.isAvailable()) return
         val ffmpegAudio: Renderer = NextFfmpegAudioRenderer(eventHandler, eventListener, audioSink)
         out.add(ffmpegAudio)
@@ -175,7 +175,7 @@ internal class PitchRenderersFactory(
             enableDecoderFallback, eventHandler, eventListener,
             allowedVideoJoiningTimeMs, out
         )
-        // Software video decoding (HEVC Main 10, VP8/VP9) comes from NextLib only; it ships no armeabi-v7a libs.
+        // Software video decoding (HEVC Main 10, VP8/VP9) comes from nextffmpeg only; it ships no armeabi-v7a libs.
         if (!NextFfmpegLibrary.isAvailable()) return
         val ffmpegVideo: Renderer = NextFfmpegVideoRenderer(
             allowedVideoJoiningTimeMs, eventHandler, eventListener,

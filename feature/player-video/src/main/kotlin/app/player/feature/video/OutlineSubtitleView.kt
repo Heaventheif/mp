@@ -46,6 +46,10 @@ class OutlineSubtitleView(context: Context) : View(context) {
     var textBottomPx: Int = -1
         private set
 
+    /** Shrinks text until the bottom flow fits, for small windows. */
+    var fitToBounds = false
+    private var fitScale = 1f
+
     private var cues: List<SubtitleCue> = emptyList()
 
     private var bitmapCues: List<SubtitleCue> = emptyList()
@@ -86,9 +90,9 @@ class OutlineSubtitleView(context: Context) : View(context) {
             return
         }
         val widthPx = (width * 0.9f).toInt().coerceAtLeast(100)
-        textPaint.textSize = textSizePx
+        textPaint.textSize = textSizePx * fitScale
         textPaint.color = textColor
-        borderPaint.textSize = textSizePx
+        borderPaint.textSize = textSizePx * fitScale
         borderPaint.color = outlineColor
         // M3: crisp stroke of exactly outlineWidthPx instead of a filled glyph
         // that thinned connected Arabic strokes at larger outline widths.
@@ -310,7 +314,12 @@ class OutlineSubtitleView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
 
         if (layoutsDirty) {
+            fitScale = 1f
             rebuildLayouts()
+            while (fitToBounds && fitScale > 0.4f && flowHeight > height * 0.9f) {
+                fitScale -= 0.1f
+                rebuildLayouts()
+            }
             layoutsDirty = false
         }
         if (textBlocks.isEmpty() && bitmapCues.isEmpty()) {

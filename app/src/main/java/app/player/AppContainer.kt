@@ -51,6 +51,14 @@ class AppContainer(context: Context) : RootContainer {
     override fun newPlayerConnection(context: android.content.Context): PlayerConnection =
         playback.newPlayerConnection(context)
 
+    override fun acquireUiConnection(): PlayerConnection = playback.connections.acquireUi()
+    override fun releaseUiConnection() = playback.connections.releaseUi()
+    override val floatingState get() = playback.floatingState
+    val floatingSubtitleStyle get() = data.subtitlePrefs.subtitleStyle
+    val floatingBackgroundAudio get() = data.playbackPrefs.videoBackgroundAudio
+    fun acquireFloatingConnection(): PlayerConnection = playback.connections.acquireFloating()
+    fun releaseFloatingConnection() = playback.connections.releaseFloating()
+
     override fun mediaActionsGate(): MediaActions = data.mediaActions
 
     override fun videoPlayerDeps() = features.videoPlayerDeps()

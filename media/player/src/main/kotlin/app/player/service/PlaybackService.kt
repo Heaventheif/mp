@@ -508,7 +508,8 @@ class PlaybackService : MediaSessionService() {
 
     private fun pauseIfPlaying() {
         suspendCatching {
-            if (player.isPlaying) player.pause()
+            // playWhenReady also covers buffering, which would otherwise start playing in the background.
+            if (player.playWhenReady) player.pause()
         }
     }
 
