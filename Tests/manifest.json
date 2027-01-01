@@ -1,7 +1,7 @@
 {
   "project": "fs_media",
   "sourceVersion": "1.8.4",
-  "packageVersion": "13",
+  "packageVersion": "14",
   "modules": [
     "app",
     "core/database",
@@ -16,11 +16,12 @@
     "media/audio-dsp",
     "media/player",
     "media/player-client",
-    "media/subtitle"
+    "media/subtitle",
+    "nextffmpeg/core"
   ],
   "buildFileHashes": {
-    "app/build.gradle.kts": "827d2d51bb893e3c1c999061c7602ae0f6e246f1d32b27a50b40d28483ac5416",
-    "build.gradle.kts": "0b1b14de0df6891a163f585f1d28cfcabc139633dc1f0fee295e4f71813701cd",
+    "app/build.gradle.kts": "d55662d91a20a7aeff0f12c133bd8a44c03b427f9c06c00a93a150530641ec3b",
+    "build.gradle.kts": "389074b37d2dd2d3d69bcb83320694b69a0d5990db584f10cdc49e4ea534a428",
     "core/android/build.gradle.kts": "ff3097a3c39e571b0383093d6ae7c61014b615f05c8557f39c67074c40b4a7e3",
     "core/common/build.gradle.kts": "44f56fa20646b54c90ccd36f63d4056cd0ef2f746d1fa0f7a80927abb83acea3",
     "core/database/build.gradle.kts": "7af8539b77f1c28f26c4f654cfddd5d64d9d094f250ec212aff9e324f71f89d0",
@@ -41,13 +42,14 @@
     "feature/player-video/build.gradle.kts": "90283e6bce9fcdd86e5be0bed92bb39237322876c6376b22cf4c7cec840dec3c",
     "feature/settings/build.gradle.kts": "855ec2c4c043e5aed6fc4fa20c1c355991fa90256de3dbadd7a5797e853cb679",
     "gradle.properties": "cecd716169154b0178b97ae2fa7ca6ad11316511edc706619e2132d8e547b599",
-    "gradle/libs.versions.toml": "69185a34c2ad27a8c61c6e33a44cf9e013311896ae12b8becfb55b39bb6b4651",
+    "gradle/libs.versions.toml": "0e273a834d647b44ed70a241a6b120b7845bf2561b8e76fcbe00e1163b278428",
     "gradle/verification-metadata.xml": "fabc9d21d21f600d89da0ec7016a28099b57da3c098ad3c8bcbfdf31ab3b79ab",
     "gradle/wrapper/gradle-wrapper.properties": "5e9cbe8bf08c94ae563c7f0002d715de966ebae3e4829c194967b94bdf379e07",
     "media/audio-dsp/build.gradle.kts": "1441c4ccb02c5f2fd4c9ae35500c5f05289d44adaab4d5ad6045224f46d65168",
     "media/player-client/build.gradle.kts": "8439e3acbdd91ad4c571376da027d88781888297a0f58d9ce5f9c751886e682a",
-    "media/player/build.gradle.kts": "5ee002119381096ecea3cdd69ed50f75888bf0e26ec55378a5550aa8a8f95218",
+    "media/player/build.gradle.kts": "f3be272bace76d887a928f82f455be9de0a02f4a8abe035a273367801c4b40c2",
     "media/subtitle/build.gradle.kts": "1a0cfc1571294bc5b29917174340e49b9fa9496ee128e82c6526606ab48f98c8",
-    "settings.gradle.kts": "ec66f0b481732bf503ade8a54663f0598fcf4923bf1b9d9c632e1aad9c2c0fdf"
+    "nextffmpeg/core/build.gradle.kts": "a716d1e70139f3e29aeb4cb30084391b8db9bf215739d477403884bb57d1876a",
+    "settings.gradle.kts": "880a288432f1814a010825b77a7b6aa1132788c5474683619ea8b6a41fcef6dd"
   }
 }

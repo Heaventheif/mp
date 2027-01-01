@@ -35,6 +35,14 @@ jobs:
             "platforms;android-37.1" "build-tools;37.0.0" \
             "ndk;28.2.13676358" "cmake;3.22.1"
 
+      # nextffmpeg's FFmpeg libraries are built by its native script; the pack's CMake step
+      # (part of assembleRelease) then compiles the JNI bridge against them. Without this
+      # step the APK is built on the platform decoders alone.
+      - name: Build nextffmpeg native libraries (full profile, arm64-v8a)
+        run: |
+          python3 -m pip install --user meson ninja
+          ABIS=arm64-v8a bash nextffmpeg/native/build.sh --profile=full
+
       - name: Decode keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

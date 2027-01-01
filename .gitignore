@@ -5,6 +5,11 @@ build/
 local.properties
 __pycache__/
 
+# Vendored nextffmpeg: what native/build.sh downloads and produces.
+nextffmpeg/native/ffmpeg/sources/
+nextffmpeg/native/ffmpeg/build/
+nextffmpeg/native/ffmpeg/output/
+
 # Signing material must never be committed.
 *.p12
 *.jks

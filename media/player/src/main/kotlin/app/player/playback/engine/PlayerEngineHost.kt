@@ -253,12 +253,14 @@ internal class PlayerEngineHost(
 
     private suspend fun onPreferFfmpegAudioFallback(uri: Uri): Boolean = preferFfmpegFallback(
         uri, label = "preferFfmpegAudio", alreadyPreferred = preferFfmpegAudio,
-        markUri = { ffmpegFallbackUri = it }
+        markUri = { ffmpegFallbackUri = it },
+        decoderAvailable = { PlayerFactory.isFfmpegAudioAvailable() }
     ) { rebuildPlayer(preferFfmpegAudio = true) }
 
     private suspend fun onPreferFfmpegVideoFallback(uri: Uri): Boolean = preferFfmpegFallback(
         uri, label = "preferFfmpegVideo", alreadyPreferred = preferFfmpegVideo,
-        markUri = { ffmpegVideoFallbackUri = it }
+        markUri = { ffmpegVideoFallbackUri = it },
+        decoderAvailable = { PlayerFactory.isFfmpegVideoAvailable() }
     ) { rebuildPlayer(preferFfmpegVideo = true) }
 
     private suspend fun preferFfmpegFallback(
@@ -266,10 +268,13 @@ internal class PlayerEngineHost(
         label: String,
         alreadyPreferred: Boolean,
         markUri: (Uri?) -> Unit,
+        // The audio and the video decoders are separate native libraries and are asked
+        // separately, so a missing one never rebuilds the player for its track type.
+        decoderAvailable: () -> Boolean,
         rebuild: () -> Boolean
     ): Boolean {
         if (alreadyPreferred) return false
-        if (!PlayerFactory.isFfmpegAvailable()) return false
+        if (!decoderAvailable()) return false
         if (player.currentMediaItem?.localConfiguration?.uri != uri) return false
         markUri(uri)
         val switched = suspendCatching { rebuild() }.getOrDefault(false)

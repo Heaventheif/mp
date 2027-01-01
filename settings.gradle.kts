@@ -55,3 +55,13 @@ include(":domain:library")
 include(":domain:playback")
 include(":domain:subtitles")
 include(":domain:settings")
+
+// Vendored nextffmpeg modules under nextffmpeg/: the Kotlin API and JNI sources of :core and
+// the native packs. :app packages pack-full (every decoder); the other packs stay buildable
+// so the selection can change with one dependency line; see documents/ARCHITECTURE.md.
+include(":nextffmpeg:core")
+include(":nextffmpeg:pack-lite")
+include(":nextffmpeg:pack-hevc")
+include(":nextffmpeg:pack-av1")
+include(":nextffmpeg:pack-full")
+include(":nextffmpeg:pack-ass")

@@ -31,7 +31,7 @@
 ## المتطلبات
 
 - للتشغيل: Android 8.0 (API 26) أو أحدث. نسخة CI مبنية لمعالجات `arm64-v8a`.
-- ملاحظة: لا يتضمن التطبيق حالياً مفكك FFmpeg؛ يعتمد التشغيل على مرمّزات الجهاز (مع dav1d لـ AV1 على `arm64-v8a`).
+- المفككات: يبدأ التشغيل بمرمّزات الجهاز (مع dav1d لـ AV1 على `arm64-v8a`)، وإذا فشل مرمّز الجهاز يُعاد بناء المشغّل بمفككات FFmpeg من مكتبة nextffmpeg (`nextffmpeg/`، الحزمة الكاملة `pack-full`) لمسار الفيديو أو الصوت المتعثّر. بدون بناء المكتبات الأصلية يعمل التطبيق بمرمّزات الجهاز فقط.
 
 ## البناء من المصدر
 
@@ -39,12 +39,17 @@
 - JDK 21
 - Android SDK platform `37.1` و Build Tools `37.0.0`
 - NDK `28.2.13676358` و CMake `3.22.1`
+- لبناء مكتبات FFmpeg الأصلية: `pkg-config` و`make` و`meson` و`ninja` — `python3 -m pip install --user meson ninja`
 
 ```bash
 git clone https://github.com/Heaventheif/mp.git
 cd mp
+# مرة واحدة: بناء FFmpeg و dav1d و libass للحزمة الكاملة (نحو 10 دقائق لكل معمارية)
+ABIS=arm64-v8a ./gradlew nativeBuild -PnextffmpegProfile=full   # احذف ABIS لكل المعماريات
 ./gradlew :app:assembleDebug
 ```
+
+بدون خطوة `nativeBuild` يُبنى التطبيق ويُشغّل الملفات بمرمّزات الجهاز فقط.
 
 ### نسخة الإصدار الموقّعة
 
@@ -71,6 +76,7 @@ export KEY_PASSWORD=...
 | `domain` | منطق الأعمال |
 | `data` | التخزين والشبكة |
 | `media` | محرك التشغيل ومعالجة الصوت والترجمة |
+| `nextffmpeg` | مكتبة nextffmpeg المضمّنة: واجهة Kotlin/JNI وحزم مفككات FFmpeg الأصلية |
 | `core` | المكونات المشتركة وقاعدة البيانات |
 
 للتحقق من اتجاه الاعتماد بين الوحدات:

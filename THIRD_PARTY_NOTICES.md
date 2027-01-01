@@ -3,8 +3,22 @@
 | المكوّن | الرخصة |
 |---|---|
 | AndroidX و Media3 و Compose | Apache-2.0 |
+| FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale) — عبر nextffmpeg | LGPL-2.1-or-later (النص الكامل في التطبيق) |
+| nextffmpeg (غلاف Kotlin/JNI) | غير مذكورة في المصدر المزوَّد (لا ملف رخصة) |
 | dav1d | BSD-2-Clause |
+| libass 0.17.5 (تُبنى مع حزمة `pack-full` ولا يستخدمها التطبيق حالياً) | ISC |
+| FreeType / HarfBuzz / FriBidi (تبنى مع libass) | FreeType License (FTL) / MIT-style / LGPL-2.1-or-later |
 | Signalsmith Stretch / Linear | MIT (النصان أدناه) |
+
+## FFmpeg و nextffmpeg
+
+مكتبات FFmpeg مشتركة (`libavcodec.so`, `libavformat.so`, `libavutil.so`, `libswresample.so`,
+`libswscale.so`) تُحمَّل كملفات منفصلة يمكن استبدالها أو إعادة ربطها، وهذا يحقق شرط LGPL للإعادة
+الربط. نص رخصة LGPL-2.1 الكامل مضمَّن في التطبيق ويُعرض من شاشة «حول التطبيق»
+(`feature/about/src/main/res/raw/lgpl21_ffmpeg_license.txt`). يُعاد بناء الإعداد المحدد من
+`nextffmpeg/native/build.sh` (FFmpeg 9.0.1 مع `--disable-everything` وقوائم مفككات ملفات
+`nextffmpeg/native/profiles/*.conf`). المصدر المزوَّد لـ nextffmpeg لا يتضمن ملف رخصة للمكتبة
+نفسها؛ راجع مستودع المشروع لشروطها.
 
 ## Signalsmith Stretch
 

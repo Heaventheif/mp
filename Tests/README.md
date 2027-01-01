@@ -6,6 +6,8 @@ tree contains no `src/test` folders and no test dependencies.
 ## Layout
 
 - `tests/<module>/src/test/...` — test sources for each module.
+- `tests/nextffmpeg/core/src/test/...` and `.../src/androidTest/...` — the unit and
+  instrumented tests of the vendored nextffmpeg core, kept here from the library's own folders.
 - `manifest.json` — source version, package version, and SHA-256 hashes of the
   build files the tests were written for.
 - `run-tests.py` — checks the version and hashes, copies the source to a temporary
@@ -31,8 +33,12 @@ build-file hash differs from `manifest.json`. In that case, update the test
 package before using its results. The runner stops on a Gradle failure and
 returns Gradle's exit code.
 
+The runner script itself is not part of the package as shipped in this source tree
+(see documents/ISSUES.md TEST-1); until it is restored the JVM tests are BLOCKED.
+
 ## Covered modules
 
 `app`, `core/model`, `core/database`, `data/library`, `data/online`, `data/prefs`,
 `feature/library`, `feature/player-audio`, `feature/player-video`, `feature/settings`,
-`media/audio-dsp`, `media/player-client`, `media/player`, and `media/subtitle`.
+`media/audio-dsp`, `media/player-client`, `media/player`, and `media/subtitle`, plus the
+vendored `nextffmpeg/core` (the library's own unit tests; its instrumented tests need a device).

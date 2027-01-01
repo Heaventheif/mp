@@ -10,6 +10,7 @@
     <string name="license_viewer_title">رخصة %1$s (النص الكامل)</string>
     <string name="license_androidx">AndroidX و Media3 و Compose</string>
     <string name="license_dav1d">dav1d</string>
+    <string name="license_ffmpeg">FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale)</string>
     <string name="license_signalsmith">Signalsmith Stretch/Linear</string>
     <string name="license_view">عرض</string>
     <string name="version">الإصدار %1$s</string>

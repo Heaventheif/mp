@@ -21,10 +21,12 @@ ALLOWED = {
     "core":    ({"core"}, set()),
     "domain":  ({"core", "domain"}, set()),
     "data":    ({"core", "domain", "data"}, set()),
-    "media":   ({"core", "domain", "media"}, set()),
+    "media":   ({"core", "domain", "media"}, {":nextffmpeg:core"}),
     # features consume domain contracts and only the client side of playback
     "feature": ({"core", "domain"}, {":media:player-client"}),
-    "app":     ({"core", "domain", "data", "media", "feature"}, set()),
+    "app":     ({"core", "domain", "data", "media", "feature"}, {":nextffmpeg:pack-full"}),
+    # Vendored nextffmpeg modules (nextffmpeg/): self-contained, they depend on no app module.
+    "nextffmpeg": ({"nextffmpeg"}, set()),
 }
 
 

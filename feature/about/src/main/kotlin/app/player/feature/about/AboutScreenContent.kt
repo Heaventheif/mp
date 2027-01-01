@@ -61,6 +61,7 @@ fun AboutScreenContent(onBack: () -> Unit, feature: AboutFeature) {
 
     val licenses = listOf(
         LicenseEntry(R.string.license_dav1d, "BSD-2-Clause", R.raw.bsd2_dav1d_license),
+        LicenseEntry(R.string.license_ffmpeg, "LGPL-2.1-or-later", R.raw.lgpl21_ffmpeg_license),
         LicenseEntry(R.string.license_signalsmith, "MIT", R.raw.mit_signalsmith_license),
         LicenseEntry(R.string.license_androidx, "Apache-2.0", R.raw.apache2_license)
     )

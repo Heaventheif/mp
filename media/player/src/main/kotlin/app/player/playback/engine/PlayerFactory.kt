@@ -9,23 +9,37 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.text.SubtitleParser
 import app.player.media.dsp.PitchAudioProcessorChain
 import app.player.media.dsp.PitchShiftAudioProcessor
 import app.player.media.dsp.PitchShiftNative
+import dev.nextplayer.ffmpeg.FfmpegAudioRenderer
+import dev.nextplayer.ffmpeg.FfmpegLibrary
+import dev.nextplayer.ffmpeg.FfmpegVideoRenderer
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object PlayerFactory {
 
-    /** No FFmpeg decoder is bundled for now; true again once one is registered below. */
-    fun isFfmpegAvailable(): Boolean = false
+    /**
+     * Whether the nextffmpeg pack loaded. One native library (libnextffmpeg.so) carries the
+     * audio and the video decoders, and it is packaged only after
+     * `./gradlew nativeBuild -PnextffmpegProfile=full`; until then both answers are false and
+     * playback stays on the platform decoders.
+     */
+    fun isFfmpegAudioAvailable(): Boolean = FfmpegLibrary.isAvailable()
+
+    /** [isFfmpegAudioAvailable]: both track types share the one native library. */
+    fun isFfmpegVideoAvailable(): Boolean = FfmpegLibrary.isAvailable()
 
     fun create(
         context: Context,
@@ -90,16 +104,27 @@ private fun buildPitchAudioSink(
         .setAudioProcessorChain(PitchAudioProcessorChain(pitchProcessor))
         .build()
 
+/**
+ * Media3's renderers with nextffmpeg's FFmpeg audio and video renderers behind the platform
+ * ones (EXTENSION_RENDERER_MODE_ON): a track goes to FFmpeg when no platform decoder handles
+ * it, so hardware decoding stays in use for H.264/AAC and the like. When a platform decoder
+ * failed on the current item, PlaybackFallbackCoordinator rebuilds the player with the prefer
+ * flag of that track type and FFmpeg is then asked first for that track. The FFmpeg renderers
+ * report nothing as supported until libnextffmpeg.so is packaged (after `./gradlew nativeBuild`),
+ * so playback goes on without them meanwhile.
+ */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class PitchRenderersFactory(
     context: Context,
     private val pitchProcessor: PitchShiftAudioProcessor,
-    // Kept for the FFmpeg fallback path; unused until a decoder is bundled again.
-    @Suppress("UNUSED_PARAMETER") preferFfmpegAudio: Boolean = false,
-    @Suppress("UNUSED_PARAMETER") preferFfmpegVideo: Boolean = false,
+    private val preferFfmpegAudio: Boolean = false,
+    private val preferFfmpegVideo: Boolean = false,
     private val subtitleOffsetUs: () -> Long = { 0L }
 ) : DefaultRenderersFactory(context) {
 
+    // Media3 hands every build*Renderers method the same list, which already holds the video
+    // and audio renderers here: only the text renderers added by super take the subtitle
+    // offset, otherwise the delay would shift the render position of video and audio as well.
     override fun buildTextRenderers(
         context: Context,
         textOutput: TextOutput,
@@ -107,8 +132,9 @@ internal class PitchRenderersFactory(
         extensionRendererMode: Int,
         out: ArrayList<Renderer>
     ) {
+        val firstTextRenderer = out.size
         super.buildTextRenderers(context, textOutput, outputLooper, extensionRendererMode, out)
-        for (i in out.indices) out[i] = OffsetTextRenderer(out[i], subtitleOffsetUs)
+        for (i in firstTextRenderer until out.size) out[i] = OffsetTextRenderer(out[i], subtitleOffsetUs)
     }
 
     override fun buildAudioSink(
@@ -118,14 +144,31 @@ internal class PitchRenderersFactory(
     ): AudioSink? =
         buildPitchAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams, pitchProcessor)
 
-    // Public override (DEBT-6): widens the protected DefaultRenderersFactory
-    // method so the renderer registration/ordering behaviour is unit-testable.
-    // NOTE: no manual dav1d registration here. Media3's DefaultRenderersFactory
-    // already registers androidx.media3.decoder.av1.Libdav1dVideoRenderer via
-    // Class.forName reflection whenever extensionRendererMode != OFF and the
-    // decoder-av1 AAR is on the classpath (it is, via :app). The earlier
-    // "packaged but unregistered" finding (DEBT-6) was wrong about runtime
-    // behaviour; see Dav1dRegistrationTest and ISSUES.md.
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>
+    ) {
+        super.buildAudioRenderers(
+            context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
+            audioSink, eventHandler, eventListener, out
+        )
+        placeFfmpegRenderer(
+            out, preferFfmpegAudio, extensionRendererMode,
+            isPlatformRenderer = { it is MediaCodecAudioRenderer },
+            create = { FfmpegAudioRenderer(eventHandler, eventListener, audioSink) }
+        )
+    }
+
+    // Public override (DEBT-6): widens the protected DefaultRenderersFactory method so
+    // the renderer registration and ordering are unit-testable. dav1d (the AV1 decoder
+    // AAR) is registered reflectively by DefaultRenderersFactory in super; see
+    // Dav1dRegistrationTest.
     public override fun buildVideoRenderers(
         context: Context,
         extensionRendererMode: Int,
@@ -141,5 +184,30 @@ internal class PitchRenderersFactory(
             enableDecoderFallback, eventHandler, eventListener,
             allowedVideoJoiningTimeMs, out
         )
+        placeFfmpegRenderer(
+            out, preferFfmpegVideo, extensionRendererMode,
+            isPlatformRenderer = { it is MediaCodecVideoRenderer },
+            create = { FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener) }
+        )
+    }
+
+    /**
+     * Adds one FFmpeg renderer at the end of [out] (platform decoders first), or in front of
+     * the first platform renderer of its track type when [preferFfmpeg] holds for this rebuild
+     * or the extension mode is PREFER. EXTENSION_RENDERER_MODE_OFF adds nothing, so the
+     * inherited switch keeps disabling FFmpeg as a whole.
+     */
+    private fun placeFfmpegRenderer(
+        out: ArrayList<Renderer>,
+        preferFfmpeg: Boolean,
+        extensionRendererMode: Int,
+        isPlatformRenderer: (Renderer) -> Boolean,
+        create: () -> Renderer
+    ) {
+        if (extensionRendererMode == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF) return
+        val first = preferFfmpeg ||
+            extensionRendererMode == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+        val index = if (first) out.indexOfFirst(isPlatformRenderer) else out.size
+        out.add(index.coerceAtLeast(0), create())
     }
 }

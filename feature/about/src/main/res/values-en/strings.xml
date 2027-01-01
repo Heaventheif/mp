@@ -10,6 +10,7 @@
     <string name="license_viewer_title">%1$s License (full text)</string>
     <string name="license_androidx">AndroidX, Media3 &amp; Compose</string>
     <string name="license_dav1d">dav1d</string>
+    <string name="license_ffmpeg">FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale)</string>
     <string name="license_signalsmith">Signalsmith Stretch/Linear</string>
     <string name="license_view">View</string>
     <string name="version">Version %1$s</string>

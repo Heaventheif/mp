@@ -133,6 +133,10 @@ dependencies {
 
     implementation(libs.media3.decoder.av1)
 
+    // Packages nextffmpeg's FFmpeg libraries of the full profile (every decoder) and the JNI
+    // bridge; the Kotlin API reaches the player through :media:player.
+    implementation(project(":nextffmpeg:pack-full"))
+
     implementation(libs.profileinstaller)
 
     constraints {
