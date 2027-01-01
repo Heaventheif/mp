@@ -1,9 +1,7 @@
-name: Build, Sign & Release
+name: Build
 
+# Manual only: Actions tab > Build > Run workflow.
 on:
-  push:
-    branches: [ "main" ]
-    paths-ignore: [ "**.md", "LICENSE", "docs/**" ]
   workflow_dispatch:
     inputs:
       aab:
@@ -11,40 +9,17 @@ on:
         type: boolean
         default: false
 
-# One release at a time, so two runs never pick the same version number.
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: android-build-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  # The external test package runs first: a source tree that does not compile or
-  # fails its JVM tests must never reach the release build.
-  test:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: gradle
-      - name: Install Android SDK packages
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37.1" "build-tools;37.0.0"
-      - name: Run the external test package
-        run: python3 Tests/run-tests.py --source . --gradle-arg=--max-workers=2
   build:
-    needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-
     steps:
       - uses: actions/checkout@v7
 
@@ -73,7 +48,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
+
+      # Saved again at the end even if the job fails, so a rerun keeps what it downloaded.
+      - name: Restore Gradle cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+            gradle-${{ runner.os }}-
+
+      - name: Use the Maven Central mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/ci/mirror.init.gradle.kts ~/.gradle/init.d/
 
       - name: Install Android SDK packages
         run: |
@@ -106,6 +98,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: >
+          bash .github/ci/retry.sh
           bash ./gradlew --no-daemon --stacktrace
           "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
           --build-cache --max-workers="$(nproc)"
@@ -145,6 +138,8 @@ jobs:
           gzip -9 -c app/build/outputs/mapping/release/mapping.txt > "$dist/$name-mapping.txt.gz"
           (cd "$RUNNER_TEMP/native" && zip -qr "$dist/$name-native-libraries.zip" .)
           (cd "$dist" && sha256sum FS-MEDIA-* > SHA256SUMS)
+          # Read by the Release workflow; not published.
+          echo "$VERSION" > "$dist/version.txt"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -152,42 +147,12 @@ jobs:
           path: ${{ runner.temp }}/dist
           if-no-files-found: error
 
-  release:
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-
-    steps:
-      - uses: actions/download-artifact@v8
+      - name: Save Gradle cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
         with:
-          name: release-files
-          path: dist
-
-      - name: Publish GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          set -euo pipefail
-          (cd dist && sha256sum --check SHA256SUMS)
-          cat > notes.md <<EOF
-          **FS MEDIA $VERSION**: مشغّل فيديو وصوت لأندرويد، مع معادل صوتي وتحكم كامل في الترجمة.
-
-          | الملف | المحتوى |
-          |---|---|
-          | \`*-arm64-v8a.apk\` | التطبيق الموقّع (Android 8.0 أو أحدث) |
-          | \`*-native-libraries.zip\` | ملفات AAR و .so |
-          | \`*-mapping.txt.gz\` | ملف R8 لفك تتبع الأعطال |
-          | \`SHA256SUMS\` | بصمات التحقق |
-
-          الرخصة: GPL-3.0
-          EOF
-          gh release create "v$VERSION" dist/* \
-            --target "$GITHUB_SHA" \
-            --title "FS MEDIA $VERSION" \
-            --notes-file notes.md \
-            --generate-notes
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}

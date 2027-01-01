@@ -169,7 +169,8 @@ class AudioFx(
         // configured: without the native library the Sonic fallback is certain.
         val voiceFallback = resolvedVoiceFallback(
             player.pitchProcessor.fallback,
-            PitchShiftNative.available
+            // A load still in flight is not a fallback yet.
+            PitchShiftNative.available || PitchShiftNative.loading
         )
         val base = Bundle().apply {
             putBoolean("voiceFallback", voiceFallback != null)

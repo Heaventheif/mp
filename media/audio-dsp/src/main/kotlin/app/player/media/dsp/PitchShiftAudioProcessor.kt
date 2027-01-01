@@ -82,6 +82,9 @@ class PitchShiftAudioProcessor(
         if (pitch.isFinite() && pitch > 0f) pitch else 1f
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        // Runs on the playback thread: wait here, not on Main, for a load that is
+        // still in flight, so the first configuration sees its final result.
+        PitchShiftNative.awaitPendingLoad()
         if (rejectsFormat(
                 PitchShiftNative.available,
                 inputAudioFormat.encoding,

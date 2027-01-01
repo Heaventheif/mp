@@ -13,6 +13,47 @@ object PitchShiftNative {
     @Volatile
     private var loadAttempted = false
 
+    private val startLock = Any()
+
+    @Volatile
+    private var pendingLoad: java.util.concurrent.CountDownLatch? = null
+
+    /** True from [startLoading] until that attempt has published its result. */
+    val loading: Boolean
+        get() = pendingLoad != null
+
+    /**
+     * Starts the one-time load on its own thread and returns at once, so it is
+     * safe to call on the main thread. Use [awaitPendingLoad] where the result
+     * is needed.
+     */
+    fun startLoading(context: android.content.Context, log: app.player.core.log.AppLogger = app.player.core.log.NoopAppLogger) {
+        // Not loadLock: the running load holds it, and this caller must not wait.
+        synchronized(startLock) {
+            if (available || loadAttempted || pendingLoad != null) return
+            val done = java.util.concurrent.CountDownLatch(1)
+            pendingLoad = done
+            val appContext = context.applicationContext
+            kotlin.concurrent.thread(name = "pitchshift-load") {
+                try {
+                    ensureLoaded(appContext, log)
+                } finally {
+                    pendingLoad = null
+                    done.countDown()
+                }
+            }
+        }
+    }
+
+    /** Blocks until the load begun by [startLoading] ends. Never call on the main thread. */
+    fun awaitPendingLoad() {
+        try {
+            pendingLoad?.await()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+    }
+
     fun ensureLoaded(context: android.content.Context, log: app.player.core.log.AppLogger = app.player.core.log.NoopAppLogger) {
         if (available || loadAttempted) return
         synchronized(loadLock) {
@@ -130,6 +171,7 @@ object PitchShiftNative {
         synchronized(loadLock) {
             available = false
             loadAttempted = false
+            pendingLoad = null
         }
     }
 

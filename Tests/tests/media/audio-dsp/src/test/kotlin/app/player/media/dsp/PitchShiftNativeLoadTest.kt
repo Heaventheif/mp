@@ -148,4 +148,36 @@ class PitchShiftNativeLoadTest {
         assertTrue(PitchShiftNative.available)
         assertEquals(java.lang.Boolean.TRUE, callerObservedAvailable)
     }
+
+    @Test
+    fun `startLoading returns at once and awaitPendingLoad observes the result`() {
+        val release = CountDownLatch(1)
+        var attempts = 0
+        PitchShiftNative.loadAndProbe = { _, _ ->
+            attempts++
+            assertTrue(release.await(10, TimeUnit.SECONDS))
+            true
+        }
+        val ctx = context()
+
+        // Would time out inside the load if startLoading ran it on this thread.
+        PitchShiftNative.startLoading(ctx)
+        PitchShiftNative.startLoading(ctx)
+        assertTrue(PitchShiftNative.loading)
+        assertFalse(PitchShiftNative.available)
+
+        var observed: Boolean? = null
+        val waiter = thread {
+            PitchShiftNative.awaitPendingLoad()
+            observed = PitchShiftNative.available
+        }
+        waiter.join(200)
+        assertTrue("waiter returned before the load finished", waiter.isAlive)
+
+        release.countDown()
+        waiter.join(TimeUnit.SECONDS.toMillis(10))
+        assertEquals(java.lang.Boolean.TRUE, observed)
+        assertFalse(PitchShiftNative.loading)
+        assertEquals(1, attempts)
+    }
 }

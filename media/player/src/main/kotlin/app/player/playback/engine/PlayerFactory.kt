@@ -38,7 +38,7 @@ object PlayerFactory {
         subtitleOffsetUs: () -> Long = { 0L }
     ): ExoPlayer {
 
-        PitchShiftNative.ensureLoaded(context, log)
+        PitchShiftNative.startLoading(context, log)
 
         val dataSourceFactory = LocalOnlyDataSource.factory(context)
         val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)

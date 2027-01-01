@@ -121,17 +121,11 @@ class PlaybackService : MediaSessionService() {
             rebindSessionPlayer = { p -> session?.setPlayer(p) }
         )
 
-        // NATIVE-1: start the pitch-shift native load on IO so marker file I/O
-        // overlaps service setup. PlayerFactory.create() still calls
-        // ensureLoaded() on Main and waits on the same lock, so the one-time
-        // load is not fully off the main thread; PlayerFactory must keep that
-        // wait so the processor never sees a premature "not available" state.
+        // NATIVE-1: load the pitch-shift library on its own thread. Main never
+        // waits for it; PitchShiftAudioProcessor.onConfigure() does, on the
+        // playback thread.
         // The libc++_shared.so constructor crash still needs a device tombstone.
-        serviceScope.launch(Dispatchers.IO) {
-            app.player.media.dsp.PitchShiftNative.ensureLoaded(
-                this@PlaybackService, deps.appLogger
-            )
-        }
+        app.player.media.dsp.PitchShiftNative.startLoading(this, deps.appLogger)
 
         engineHost.start()
 
