@@ -265,4 +265,14 @@ class TranscodeRepositoryTest {
             Thread.sleep(10)
         }
     }
+
+    @Test
+    fun `ending the playback session lets every uri be attempted again`() {
+        val repo = repo()
+        val uri = android.net.Uri.parse("file:///tmp/x.mkv")
+        assertTrue(repo.markAttempted(uri))
+        assertFalse("second attempt in the same session is refused", repo.markAttempted(uri))
+        repo.onPlaybackSessionEnded()
+        assertTrue(repo.markAttempted(uri))
+    }
 }

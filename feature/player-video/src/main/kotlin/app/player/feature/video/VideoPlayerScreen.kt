@@ -22,6 +22,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -94,8 +95,10 @@ fun VideoPlayerScreen(
 
     val isConnected by conn.isConnected.collectAsStateWithLifecycle()
     val isBufferingOrIdle by conn.isBufferingOrIdle.collectAsStateWithLifecycle()
+    val playbackError by conn.error.collectAsStateWithLifecycle()
 
-    var controlsVisible by remember { mutableStateOf(true) }
+    // Saveable: a rotation must not reveal hidden controls.
+    var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var locked by rememberSaveable { mutableStateOf(false) }
 
     val sheets = rememberVideoSheetsState()
@@ -206,19 +209,17 @@ fun VideoPlayerScreen(
 
     val subtitleStyle by vm.globalSubtitleStyle.collectAsStateWithLifecycle()
 
-    var boxTopInWindow by remember { mutableStateOf(0f) }
+    var boxTopInWindow by remember { mutableFloatStateOf(0f) }
 
     val subtitleViewRef = remember { mutableStateOf<OutlineSubtitleView?>(null) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
 
     val bottomState = remember { mutableFloatStateOf(0f) }
-    val inPip by deps.pip.inPip.collectAsStateWithLifecycle()
     SubtitleBottomTracker(
         subBottom = subBottomState,
         boxSize = boxSize,
         videoSize = videoSize,
         aspectMode = ui.aspectMode,
-        inPip = inPip,
         out = bottomState
     )
     val hasCuesState = SubtitleOverlaySync(conn, subtitleViewRef)
@@ -254,8 +255,7 @@ fun VideoPlayerScreen(
     OrientationEffect(bridge, ui.rotateMode)
     BrightnessEffect(bridge, brightnessState)
 
-    val pipReceiver = deps.pipReceiverComponent(context)
-    PipEffects(bridge, context, ui.aspectMode, videoSize, isPlaying, deps.pip, pipReceiver)
+    VideoActiveEffect(deps.videoSession)
 
     val leavePlayer = {
         // H7: stop only on an explicit false; null (not yet loaded) must not kill playback.
@@ -278,10 +278,22 @@ fun VideoPlayerScreen(
         if (!app.player.feature.video.floating.FloatingVideoService.hasPermission(context)) {
             app.player.feature.video.floating.FloatingVideoService.requestPermission(context)
         } else {
+            val screenRatio = if (boxSize.width > 0 && boxSize.height > 0) {
+                maxOf(boxSize.width, boxSize.height).toFloat() / minOf(boxSize.width, boxSize.height)
+            } else 16f / 9f
+            val frameAspect = when (ui.aspectMode) {
+                1, 2 -> if (boxSize.height > 0) boxSize.width.toFloat() / boxSize.height else screenRatio
+                else -> app.player.feature.video.floating.FloatingGeometry.windowAspect(
+                    ui.aspectMode, videoSize?.aspectRatio ?: (16f / 9f), screenRatio
+                )
+            }
             val bottom = app.player.feature.video.floating.FloatingGeometry.frameBottom(
-                bottomState.floatValue, boxSize.width, boxSize.height, videoSize?.aspectRatio ?: (16f / 9f)
+                bottomState.floatValue, boxSize.width, boxSize.height, frameAspect
             )
-            if (app.player.feature.video.floating.FloatingVideoService.start(context, deps.floating, bottom)) {
+            if (app.player.feature.video.floating.FloatingVideoService.start(
+                    context, deps.floating, bottom, ui.aspectMode, screenRatio
+                )
+            ) {
                 activity?.moveTaskToBack(true)
             }
         }
@@ -290,6 +302,8 @@ fun VideoPlayerScreen(
     val holdMode = remember { mutableIntStateOf(0) }
     val holdSpeedSetting by vm.holdSpeed.collectAsStateWithLifecycle()
     val holdSpeedState = rememberUpdatedState(holdSpeedSetting)
+    val seekStepSetting by vm.seekStepSeconds.collectAsStateWithLifecycle()
+    val seekStepState = rememberUpdatedState(seekStepSetting)
     val gestureMode = remember { mutableIntStateOf(0) }
     val gestureValue = remember { mutableFloatStateOf(0f) }
 
@@ -302,14 +316,13 @@ fun VideoPlayerScreen(
         contentAlignment = Alignment.Center
     ) {
 
-            VideoSurface(conn = conn, aspectMode = ui.aspectMode, inPip = inPip)
+            VideoSurface(conn = conn, aspectMode = ui.aspectMode)
 
             SubtitleOverlayLayer(
                 videoSize = videoSize,
                 boxSize = boxSize,
                 subtitleStyle = subtitleStyle,
                 bottomState = bottomState,
-                inPip = inPip,
                 subtitleViewRef = subtitleViewRef
             )
 
@@ -339,10 +352,10 @@ fun VideoPlayerScreen(
                                 true
                             }
                             androidx.compose.ui.input.key.Key.DirectionLeft -> {
-                                conn.seekBy(-10_000); true
+                                conn.seekBy(-seekStepState.value * 1_000L); true
                             }
                             androidx.compose.ui.input.key.Key.DirectionRight -> {
-                                conn.seekBy(10_000); true
+                                conn.seekBy(seekStepState.value * 1_000L); true
                             }
                             else -> false
                         }
@@ -352,6 +365,7 @@ fun VideoPlayerScreen(
                         mediaKey = currentKey,
                         conn = conn,
                         holdSpeedState = holdSpeedState,
+                        seekStepState = seekStepState,
                         holdMode = holdMode,
                         holdGate = holdPanGate,
                         onToggleControls = { controlsVisible = !controlsVisible }
@@ -379,8 +393,9 @@ fun VideoPlayerScreen(
 
             GestureHints(holdMode, gestureMode, gestureValue, holdSpeedState, positionMsState, durationMsState)
 
-            val playerStarting = (!isConnected || isBufferingOrIdle) && !connectFailed
-            if (playerStarting && !inPip) {
+            val playerStarting = (!isConnected || isBufferingOrIdle) && !connectFailed &&
+                playbackError == null
+            if (playerStarting) {
                 CircularProgressIndicator(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
@@ -389,7 +404,7 @@ fun VideoPlayerScreen(
                 )
             }
 
-            if (locked && !inPip) {
+            if (locked) {
                 VideoLockLayer(
                     onUnlock = { locked = false },
                     modifier = Modifier.align(Alignment.TopEnd)
@@ -398,7 +413,7 @@ fun VideoPlayerScreen(
 
             // U3: controls fade in/out instead of popping abruptly.
             AnimatedVisibility(
-                visible = controlsVisible && !locked && !inPip,
+                visible = controlsVisible && !locked,
                 enter = fadeIn(tween(180)),
                 exit = fadeOut(tween(180))
             ) {
@@ -414,7 +429,6 @@ fun VideoPlayerScreen(
                         onToggleVideoBackgroundAudio = {
                             vm.setVideoBackgroundAudio(videoBackgroundAudio != true)
                         },
-                        onEnterPip = { enterPipMode(bridge, context, deps.pip, isPlaying, pipReceiver) },
                         onEnterFloating = { enterFloating() },
                         onLock = { locked = true; controlsVisible = true },
                         onOpenSheet = { it(sheets) }

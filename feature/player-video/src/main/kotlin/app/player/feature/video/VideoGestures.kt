@@ -62,6 +62,7 @@ internal fun Modifier.videoTapGestures(
     mediaKey: String?,
     conn: PlayerConnection,
     holdSpeedState: State<Float>,
+    seekStepState: State<Int>,
     holdMode: MutableIntState,
     holdGate: HoldPanGate,
     onToggleControls: () -> Unit
@@ -72,8 +73,8 @@ internal fun Modifier.videoTapGestures(
 
         onLongPress = { },
         onDoubleTap = { offset ->
-            if (offset.x < size.width / 2) conn.seekBy(-10_000)
-            else conn.seekBy(10_000)
+            if (offset.x < size.width / 2) conn.seekBy(-seekStepState.value * 1_000L)
+            else conn.seekBy(seekStepState.value * 1_000L)
         },
         onPress = { offset ->
             val forward = offset.x >= size.width / 2

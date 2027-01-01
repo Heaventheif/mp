@@ -110,6 +110,11 @@ fun SubtitleStyleSheet(
                     )
                 )
             }
+
+            TextButton(
+                onClick = { apply(SubtitleStyle()) },
+                enabled = local != SubtitleStyle()
+            ) { Text(stringResource(R.string.subtitle_reset)) }
         }
     }
 }
@@ -177,7 +182,7 @@ private fun NamedColorSwatches(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(24.dp)
                         .background(color, CircleShape)
                         // A white inner hairline keeps the black swatch from
                         // looking like a hollow hole on the dark sheet.

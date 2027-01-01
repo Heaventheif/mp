@@ -123,17 +123,6 @@
     </issue>
 
     <issue
-        id="PictureInPictureIssue"
-        message="An activity in this app supports picture-in-picture and the targetSdkVersion is 31 or above; it is therefore strongly recommended to call both `setAutoEnterEnabled(true)` and `setSourceRectHint(...)`"
-        errorLine1="    &lt;application"
-        errorLine2="     ~~~~~~~~~~~">
-        <location
-            file="src/main/AndroidManifest.xml"
-            line="26"
-            column="6"/>
-    </issue>
-
-    <issue
         id="AndroidGradlePluginVersion"
         message="A newer version of Gradle than 9.9.1 is available: 9.9.3"
         errorLine1="distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.1-bin.zip"

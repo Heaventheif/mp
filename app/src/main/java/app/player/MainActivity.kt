@@ -1,7 +1,6 @@
 package app.player
 
 import android.content.Intent
-import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
@@ -17,7 +16,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.player.feature.video.PipStateHolder
+import app.player.core.model.MediaType
+import app.player.core.model.MediaFormats
+import app.player.feature.video.VideoSessionState
 import app.player.shell.AppRoot
 import app.player.shell.LocaleSyncEffect
 import app.player.shell.nav.Screen
@@ -31,7 +32,7 @@ class MainActivity : AppCompatActivity() {
     private val container: AppContainer by lazy { findContainer() }
     private val leavePause: LeavePauseHandler by lazy { LeavePauseHandler(this, container) }
 
-    private val pip: PipStateHolder get() = container.pipState
+    private val videoSession: VideoSessionState get() = container.videoSession
 
     // Survives configuration changes: a pending external play request is not lost.
     private val externalPlay: ExternalPlayViewModel by lazy {
@@ -60,7 +61,7 @@ class MainActivity : AppCompatActivity() {
         // Skip the portrait lock for external video launches so the player does
         // not flash portrait then rotate to landscape.
         val launchingExternalVideo = intent?.action == Intent.ACTION_VIEW &&
-            intent.type?.startsWith("video/") == true
+            isVideoIntent(intent)
         if (savedInstanceState == null && swDp < 600 && !launchingExternalVideo) {
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
         }
@@ -98,6 +99,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** File managers often send no MIME type, so fall back to the file extension. */
+    private fun isVideoIntent(intent: Intent): Boolean {
+        val type = intent.type
+        if (type != null && type != "application/octet-stream") return type.startsWith("video/")
+        val name = intent.data?.lastPathSegment ?: return false
+        return MediaFormats.classify(name)?.first == MediaType.VIDEO.code
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -116,31 +125,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        leavePause.pauseVideoIfPlaying(pip, videoBackgroundAudio)
-    }
-
-    override fun onPictureInPictureModeChanged(
-        isInPictureInPictureMode: Boolean,
-        newConfig: Configuration
-    ) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        pip.setInPip(isInPictureInPictureMode)
-        // Dismissing the PiP window can report this after onStop, which skipped the pause.
-        if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            leavePause.pauseVideoIfPlaying(pip, videoBackgroundAudio)
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        pip.setInPip(isInPictureInPictureMode)
+        leavePause.pauseVideoIfPlaying(videoSession, videoBackgroundAudio)
     }
 
     override fun onStop() {
         super.onStop()
 
         if (!isChangingConfigurations) {
-            leavePause.pauseVideoIfPlaying(pip, videoBackgroundAudio)
+            leavePause.pauseVideoIfPlaying(videoSession, videoBackgroundAudio)
         }
     }
 

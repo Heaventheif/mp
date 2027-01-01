@@ -11,7 +11,7 @@ import app.player.core.model.MediaFormats
 import app.player.core.model.MediaType
 import app.player.core.suspendCatching
 import app.player.domain.usecase.ResolveExternalPlayUseCase
-import app.player.data.BlockingProbeRunner
+import app.player.core.BlockingProbeRunner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -357,9 +357,13 @@ class ScanCoordinator(
                     }
                 }
 
-                fingerprintChanged(row, prev) -> toWrite += preserveHash(row, prev)
-
-                !prev.available -> toMakeAvailable += row.key
+                else -> {
+                    // MediaStore reports 0 for unindexed files: a probe already filled
+                    // the duration, so carry it forward exactly like the SAF path.
+                    val effective = carryProbedDuration(row, prev)
+                    if (fingerprintChanged(effective, prev)) toWrite += preserveHash(effective, prev)
+                    if (!prev.available) toMakeAvailable += row.key
+                }
 
             }
         }
@@ -461,21 +465,7 @@ class ScanCoordinator(
         for (row in rowsIn) {
             if (contentKey(row.folderPath, row.displayName, row.sizeBytes) in storeKeys) continue
             val prev = existingByKey[row.key]
-            if (row.durationMs == 0L && prev != null) {
-                when {
-
-                    prev.durationMs > 0 -> rows += row.copy(
-                        durationMs = prev.durationMs,
-                        dupKey = MediaStoreScanner.dupKey(row.sizeBytes, prev.durationMs)
-                    )
-
-                    prev.durationMs == app.player.core.database.MediaEntity.DURATION_PROBE_FAILED &&
-                            prev.sizeBytes == row.sizeBytes &&
-                            prev.dateModifiedSec == row.dateModifiedSec ->
-                        rows += row.copy(durationMs = prev.durationMs)
-                    else -> rows += row
-                }
-            } else rows += row
+            rows += if (row.durationMs == 0L && prev != null) carryProbedDuration(row, prev) else row
         }
 
         val scannedKeys = HashSet<String>(rows.size * 2)
@@ -546,3 +536,27 @@ class ScanCoordinator(
         }
     }
 }
+
+    /**
+ * Keeps a probe result when the scanner reports no duration. The stored value is
+ * trusted only for an unchanged file: a new size or mtime invalidates it and the
+ * row goes back to the zero-duration probe queue.
+ */
+internal fun carryProbedDuration(
+    row: app.player.core.database.MediaEntity,
+    prev: SyncFingerprint
+): app.player.core.database.MediaEntity {
+    val unchanged = prev.sizeBytes == row.sizeBytes && prev.dateModifiedSec == row.dateModifiedSec
+    return when {
+        !unchanged -> row
+        prev.durationMs > 0 -> row.copy(
+            durationMs = prev.durationMs,
+            dupKey = MediaStoreScanner.dupKey(row.sizeBytes, prev.durationMs)
+        )
+        prev.durationMs == app.player.core.database.MediaEntity.DURATION_PROBE_FAILED ->
+            row.copy(durationMs = prev.durationMs)
+        else -> row
+    }
+}
+
+

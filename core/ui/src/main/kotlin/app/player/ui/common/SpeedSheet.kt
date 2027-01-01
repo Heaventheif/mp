@@ -25,9 +25,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.player.core.ui.R
-import app.player.ui.common.PlayerSheet
-import app.player.ui.common.formatDuration
-import app.player.ui.common.parseSpeedInput
 
 @Composable
 fun SpeedSheet(

@@ -50,12 +50,6 @@ object MediaFormats {
     fun guessMime(name: String): String? {
         val ext = extOf(name)
         if (ext !in GUESS_MIME_EXT) return null
-        return when (ext) {
-            "mov" -> "video/mp4"
-
-            "wav" -> mimeOf(ext)
-
-            else -> mimeOf(ext)
-        }
+        return if (ext == "mov") "video/mp4" else mimeOf(ext)
     }
 }

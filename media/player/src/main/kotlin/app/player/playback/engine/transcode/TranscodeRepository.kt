@@ -169,7 +169,7 @@ class TranscodeRepository(
         }
     }
 
-    fun onPlaybackSessionEnded() {
+    override fun onPlaybackSessionEnded() {
         attempted.clear()
         attemptBus.invalidateCurrent()
     }

@@ -40,8 +40,28 @@ class AndroidMediaActions(
         suspendCatching {
             DocumentsContract.deleteDocument(context.contentResolver, uri)
         }.getOrDefault(false)
+    },
+    private val filesRowDelete: (Uri) -> Boolean = { uri ->
+        suspendCatching {
+            context.contentResolver.delete(uri, null, null) > 0
+        }.getOrDefault(false)
     }
 ) : MediaActions {
+
+    // Rows the scanner took from MediaStore.Files (content://media/<volume>/file/<id>).
+    // createDeleteRequest rejects them and fails the whole request, so on API 30+
+    // they are deleted directly; without the access to do so the delete fails.
+    private fun isFilesRow(uri: Uri): Boolean =
+        uri.authority == MediaStore.AUTHORITY && uri.pathSegments.getOrNull(1) == "file"
+
+    private fun needsDirectDelete(entity: UiMedia): Boolean =
+        entity.source == MediaSource.SAF ||
+            (sdkInt >= 30 && isFilesRow(uriFactory(entity.uri)))
+
+    private fun deleteDirect(entity: UiMedia): Boolean {
+        val uri = uriFactory(entity.uri)
+        return if (entity.source == MediaSource.SAF) safDelete(uri) else filesRowDelete(uri)
+    }
 
     @SuppressLint("NewApi")
     override suspend fun delete(entity: UiMedia): MediaActions.DeleteOutcome =
@@ -49,8 +69,8 @@ class AndroidMediaActions(
             val resolver = context.contentResolver
             val uri = uriFactory(entity.uri)
             val outcome: MediaActions.DeleteOutcome = when {
-                entity.source == MediaSource.SAF -> {
-                    val ok = safDelete(uri)
+                needsDirectDelete(entity) -> {
+                    val ok = deleteDirect(entity)
                     if (ok) MediaActions.DeleteOutcome.Done else MediaActions.DeleteOutcome.Failed
                 }
 
@@ -89,14 +109,15 @@ class AndroidMediaActions(
             val resolver = context.contentResolver
             val done = mutableListOf<String>()
             var failed = 0
-            val (saf, media) = entities.partition { it.source == MediaSource.SAF }
+            // "direct" items need no consent dialog: SAF documents and, on API 30+, Files rows.
+            val (direct, media) = entities.partition { needsDirectDelete(it) }
             var consent: MediaActions.DeleteManyOutcome.Consent? = null
             var pending: List<String> = emptyList()
             var deferredSaf: List<String> = emptyList()
 
-            suspend fun deleteSafNow() {
-                for (e in saf) {
-                    val ok = safDelete(uriFactory(e.uri))
+            suspend fun deleteDirectNow() {
+                for (e in direct) {
+                    val ok = deleteDirect(e)
                     if (ok) done += e.key else failed++
                 }
             }
@@ -106,14 +127,14 @@ class AndroidMediaActions(
                     deleteRequestFactory(media.map { uriFactory(it.uri) })
                 }.getOrNull()
                 if (request != null) {
-                    // SAF files are deleted only after the MediaStore consent returns OK.
+                    // Direct items are deleted only after the MediaStore consent returns OK.
                     consent = MediaActions.DeleteManyOutcome.Consent(
                         AndroidConsentRequest(request.intentSender), media.map { it.key }
                     )
-                    deferredSaf = saf.map { it.key }
+                    deferredSaf = direct.map { it.key }
                 } else {
                     failed += media.size
-                    deleteSafNow()
+                    deleteDirectNow()
                 }
             } else if (media.isNotEmpty()) {
                 val byKey = media.associateBy { it.key }
@@ -144,7 +165,7 @@ class AndroidMediaActions(
                     is DeleteManyFold.Complete<*> -> {
                         done += fold.doneKeys
                         failed += fold.failedCount
-                        deleteSafNow()
+                        deleteDirectNow()
                     }
                     is DeleteManyFold.AwaitingConsent<*> -> {
                         done += fold.doneKeys
@@ -155,11 +176,11 @@ class AndroidMediaActions(
                         )
                         pending = fold.pendingKeys
                         // On API 29 consent is per item: keep the SAF files until it is granted.
-                        deferredSaf = saf.map { it.key }
+                        deferredSaf = direct.map { it.key }
                     }
                 }
             } else {
-                deleteSafNow()
+                deleteDirectNow()
             }
             MediaActions.DeleteManyOutcome(done, consent, failed, pending, deferredSaf)
         }

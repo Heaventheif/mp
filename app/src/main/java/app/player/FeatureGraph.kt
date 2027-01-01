@@ -18,8 +18,6 @@ import kotlinx.coroutines.CoroutineScope
 internal class FeatureGraph(
     private val data: DataGraph,
     private val playback: PlaybackGraph,
-
-    private val pipReceiverComponent: (android.content.Context) -> android.content.ComponentName,
     internal val appScope: CoroutineScope
 ) {
 
@@ -92,9 +90,8 @@ internal class FeatureGraph(
                     )
                 }
             },
-            pip = playback.pipState,
+            videoSession = playback.videoSession,
             floating = playback.floatingState,
-            pipReceiverComponent = pipReceiverComponent,
             onlineSubtitleFeature = onlineSubtitleFeature
         )
 }

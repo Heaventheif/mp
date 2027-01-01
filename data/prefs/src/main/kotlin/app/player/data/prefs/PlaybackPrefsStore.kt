@@ -20,6 +20,7 @@ class PlaybackPrefsStore(
     private object K {
         val defaultSpeed = floatPreferencesKey("default_speed")
         val holdSpeed = floatPreferencesKey("hold_speed")
+        val seekStepSeconds = intPreferencesKey("seek_step_seconds")
         val repeatMode = intPreferencesKey("repeat_mode")
         val shuffle = booleanPreferencesKey("shuffle")
         val videoBackgroundAudio = booleanPreferencesKey("video_background_audio")
@@ -49,6 +50,13 @@ class PlaybackPrefsStore(
 
     override suspend fun setHoldSpeed(speed: Float) {
         ds.edit { it[K.holdSpeed] = speed }
+    }
+
+    override val seekStepSeconds: Flow<Int> =
+        ds.data.map { it[K.seekStepSeconds] ?: 10 }.distinctUntilChanged()
+
+    override suspend fun setSeekStepSeconds(seconds: Int) {
+        ds.edit { it[K.seekStepSeconds] = seconds }
     }
 
     override val repeatMode: Flow<RepeatMode> =

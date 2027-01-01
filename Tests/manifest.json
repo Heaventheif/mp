@@ -1,7 +1,7 @@
 {
   "project": "fs_media",
   "sourceVersion": "1.8.4",
-  "packageVersion": "11",
+  "packageVersion": "13",
   "modules": [
     "app",
     "core/database",
@@ -12,13 +12,14 @@
     "feature/library",
     "feature/player-audio",
     "feature/player-video",
+    "feature/settings",
     "media/audio-dsp",
     "media/player",
     "media/player-client",
     "media/subtitle"
   ],
   "buildFileHashes": {
-    "app/build.gradle.kts": "c4f60fc414f27372c8193c04f166f017d3b124ca297ff6128949f346493b8632",
+    "app/build.gradle.kts": "827d2d51bb893e3c1c999061c7602ae0f6e246f1d32b27a50b40d28483ac5416",
     "build.gradle.kts": "0b1b14de0df6891a163f585f1d28cfcabc139633dc1f0fee295e4f71813701cd",
     "core/android/build.gradle.kts": "ff3097a3c39e571b0383093d6ae7c61014b615f05c8557f39c67074c40b4a7e3",
     "core/common/build.gradle.kts": "44f56fa20646b54c90ccd36f63d4056cd0ef2f746d1fa0f7a80927abb83acea3",
@@ -40,12 +41,12 @@
     "feature/player-video/build.gradle.kts": "90283e6bce9fcdd86e5be0bed92bb39237322876c6376b22cf4c7cec840dec3c",
     "feature/settings/build.gradle.kts": "855ec2c4c043e5aed6fc4fa20c1c355991fa90256de3dbadd7a5797e853cb679",
     "gradle.properties": "cecd716169154b0178b97ae2fa7ca6ad11316511edc706619e2132d8e547b599",
-    "gradle/libs.versions.toml": "8c4c3185dc851b8be174c3f32fe2696afec48610bf5516f45e1073659c1a12c8",
-    "gradle/verification-metadata.xml": "3c0f216a79c18a417e5898e34e6c3338d912b8d0f08f0bd87854d1ddc41f7bdd",
+    "gradle/libs.versions.toml": "69185a34c2ad27a8c61c6e33a44cf9e013311896ae12b8becfb55b39bb6b4651",
+    "gradle/verification-metadata.xml": "fabc9d21d21f600d89da0ec7016a28099b57da3c098ad3c8bcbfdf31ab3b79ab",
     "gradle/wrapper/gradle-wrapper.properties": "5e9cbe8bf08c94ae563c7f0002d715de966ebae3e4829c194967b94bdf379e07",
     "media/audio-dsp/build.gradle.kts": "1441c4ccb02c5f2fd4c9ae35500c5f05289d44adaab4d5ad6045224f46d65168",
     "media/player-client/build.gradle.kts": "8439e3acbdd91ad4c571376da027d88781888297a0f58d9ce5f9c751886e682a",
-    "media/player/build.gradle.kts": "eb933a0644915a4c4778a1464f69454d399bc008f9c4183e3b79ed9abcb82a73",
+    "media/player/build.gradle.kts": "5ee002119381096ecea3cdd69ed50f75888bf0e26ec55378a5550aa8a8f95218",
     "media/subtitle/build.gradle.kts": "1a0cfc1571294bc5b29917174340e49b9fa9496ee128e82c6526606ab48f98c8",
     "settings.gradle.kts": "ec66f0b481732bf503ade8a54663f0598fcf4923bf1b9d9c632e1aad9c2c0fdf"
   }

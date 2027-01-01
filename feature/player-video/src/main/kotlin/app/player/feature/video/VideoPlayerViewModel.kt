@@ -59,6 +59,9 @@ class VideoPlayerViewModel(
     val holdSpeed: StateFlow<Float> =
         playbackSettings.holdSpeed.stateIn(viewModelScope, SharingStarted.Eagerly, 2f)
 
+    val seekStepSeconds: StateFlow<Int> =
+        playbackSettings.seekStepSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 10)
+
     // H7: null until DataStore emits; a cold-start Back press must not read the
     // default false and stop playback the user explicitly keeps in background.
     val videoBackgroundAudio: StateFlow<Boolean?> =

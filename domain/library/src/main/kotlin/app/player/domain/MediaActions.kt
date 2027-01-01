@@ -18,7 +18,7 @@ interface MediaActions {
 
         val pendingKeys: List<String> = emptyList(),
 
-        // SAF keys that must be deleted only after the MediaStore consent returns OK.
+        // Keys deleted without a dialog (SAF, MediaStore.Files rows), held until the consent returns OK.
         val deferredSafKeys: List<String> = emptyList()
     ) {
         data class Consent(val consent: ConsentRequest, val keys: List<String>)

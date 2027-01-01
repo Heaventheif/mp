@@ -14,6 +14,13 @@ data class WindowBounds(val x: Int, val y: Int, val width: Int, val height: Int)
 /** Pure window math; no Android types so it runs in plain JVM tests. */
 object FloatingGeometry {
 
+    /** Window ratio for the player's aspect mode: 1 = zoom, 2 = stretch, 3 = 4:3, else the video's own. */
+    fun windowAspect(mode: Int, videoRatio: Float, screenRatio: Float): Float = when (mode) {
+        1, 2 -> screenRatio
+        3 -> 4f / 3f
+        else -> videoRatio
+    }
+
     /** Width limited to [minWidth, largest width that fits]; height follows the video aspect. */
     fun size(width: Int, aspect: Float, area: SafeArea, minWidth: Int): Pair<Int, Int> {
         val a = if (aspect.isNaN() || aspect <= 0f) 16f / 9f else aspect

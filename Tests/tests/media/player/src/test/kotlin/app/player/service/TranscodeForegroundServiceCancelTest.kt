@@ -65,6 +65,7 @@ class TranscodeServiceTestApp : Application(), PlaybackServiceHost {
     private val settings = object : ServiceSettingsRepository {
         override val videoBackgroundAudio: Flow<Boolean> = flowOf(false)
         override val preferredSubLanguage: Flow<String> = flowOf("")
+        override val seekStepSeconds: Flow<Int> = flowOf(10)
         override suspend fun setSessionMediaKey(key: String) {}
     }
 

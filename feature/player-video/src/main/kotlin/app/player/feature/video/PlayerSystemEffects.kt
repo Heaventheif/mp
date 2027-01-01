@@ -135,45 +135,9 @@ internal fun BrightnessEffect(bridge: VideoSystemBridge, brightnessState: State<
 }
 
 @Composable
-internal fun PipEffects(
-    bridge: VideoSystemBridge,
-    context: Context,
-    aspectMode: Int,
-    videoSize: app.player.playback.client.PlayerVideoSize?,
-    isPlaying: Boolean,
-    pip: PipStateHolder,
-    receiverComponent: android.content.ComponentName
-) {
-
+internal fun VideoActiveEffect(videoSession: VideoSessionState) {
     DisposableEffect(Unit) {
-        pip.videoActive = true
-        onDispose { pip.videoActive = false }
-    }
-
-    val videoRatio: Float? = videoSize?.aspectRatio
-    val pipAspect = if (aspectMode == 3) 4f / 3f else (videoRatio ?: (16f / 9f))
-    LaunchedEffect(pipAspect, isPlaying) {
-        pip.aspect = pipAspect
-        if (bridge.pipSupported) {
-            suspendCatching { bridge.applyPipParams(PipParams.build(context, pip, isPlaying, receiverComponent)) }
-        }
-    }
-
-    LaunchedEffect(bridge, isPlaying) {
-        if (bridge.isInPipMode()) {
-            suspendCatching { bridge.applyPipParams(PipParams.build(context, pip, isPlaying, receiverComponent)) }
-        }
-    }
-}
-
-internal fun enterPipMode(
-    bridge: VideoSystemBridge,
-    context: Context,
-    pip: PipStateHolder,
-    isPlaying: Boolean,
-    receiverComponent: android.content.ComponentName
-) {
-    suspendCatching {
-        bridge.enterPip(PipParams.build(context, pip, isPlaying, receiverComponent))
+        videoSession.videoActive = true
+        onDispose { videoSession.videoActive = false }
     }
 }

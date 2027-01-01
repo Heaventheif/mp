@@ -233,8 +233,9 @@ class MutationOperations(
             Result.success(updated)
         }
 
-    private suspend fun recoverLocked(reason: String) {
-        val rec = pendingRenames.read() ?: return
+    private suspend fun recoverLocked(reason: String) = withContext(Dispatchers.IO) {
+        // Journal read and the durable subtitle renames below are disk work.
+        val rec = pendingRenames.read() ?: return@withContext
 
         // DB errors must not be swallowed into `null`: a transient failure would be
         // misread as "row deleted" and the journal would be dropped. On a lookup
@@ -242,13 +243,13 @@ class MutationOperations(
         val oldRowResult = suspendCatching { mediaDao.byKey(rec.oldKey) }
         if (oldRowResult.isFailure) {
             log.warn("MutationOps", "recovery: old row lookup failed; will retry", oldRowResult.exceptionOrNull())
-            return
+            return@withContext
         }
         val oldRow = oldRowResult.getOrNull()
         val newRowResult = rec.newKey?.let { key -> suspendCatching { mediaDao.byKey(key) } }
         if (newRowResult != null && newRowResult.isFailure) {
             log.warn("MutationOps", "recovery: new row lookup failed; will retry", newRowResult.exceptionOrNull())
-            return
+            return@withContext
         }
         val newRow = newRowResult?.getOrNull()
         when {
@@ -275,10 +276,14 @@ class MutationOperations(
                         // Candidate lookup failed: never interpret this as "no
                         // renamed file"; keep the journal and retry later.
                         log.warn("MutationOps", "recovery: candidate lookup failed; will retry", candidateResult.exceptionOrNull())
-                        return
+                        return@withContext
                     }
                     val candidate = candidateResult.getOrNull()
-                    if (candidate != null && candidate.key != rec.oldKey) {
+                    // A rename cannot change the size: a same-name row of another
+                    // size is a different file, never the renamed one.
+                    if (candidate != null && candidate.key != rec.oldKey &&
+                        candidate.sizeBytes == oldRow.sizeBytes
+                    ) {
                         // completeRekey is the ONLY owner of journal clearing on this
                         // path: if the rekey transaction fails, it returns false and
                         // the record survives for the next recovery.
@@ -291,7 +296,7 @@ class MutationOperations(
                     } else if (!oldRow.available) {
                         pendingRenames.clear()
                     }
-                    return
+                    return@withContext
                 }
                 completeRekey(oldRow, newUri, rec.finalName)
             }

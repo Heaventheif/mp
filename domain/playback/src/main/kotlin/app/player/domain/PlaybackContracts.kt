@@ -28,6 +28,9 @@ interface PlaybackSettingsRepository {
 
     val holdSpeed: Flow<Float>
 
+    /** Rewind/forward step in seconds. */
+    val seekStepSeconds: Flow<Int>
+
     val videoBackgroundAudio: Flow<Boolean>
 
     val sessionContext: Flow<String?>
@@ -41,6 +44,8 @@ interface PlaybackSettingsRepository {
     suspend fun setDefaultSpeed(speed: Float)
 
     suspend fun setHoldSpeed(speed: Float)
+
+    suspend fun setSeekStepSeconds(seconds: Int)
 
     suspend fun setVideoBackgroundAudio(enabled: Boolean)
 
@@ -85,6 +90,9 @@ interface ServiceSettingsRepository {
     val videoBackgroundAudio: Flow<Boolean>
 
     val preferredSubLanguage: Flow<String>
+
+    /** Rewind/forward step used by notification and headset seeks. */
+    val seekStepSeconds: Flow<Int>
 
     suspend fun setSessionMediaKey(key: String)
 }

@@ -25,7 +25,7 @@ internal class FallbackSession(providedScope: CoroutineScope?) {
 class SmartMediaPlayerManager(
     private val player: Player,
 
-    repo: TranscodeCoordinator,
+    private val repo: TranscodeCoordinator,
 
     environment: TranscodeEnvironment,
 
@@ -102,6 +102,8 @@ class SmartMediaPlayerManager(
     }
 
     fun clearSessionFallbacks() {
+        // A stopped and replayed file must get a fresh transcode attempt.
+        repo.onPlaybackSessionEnded()
         fallbackCoordinator.clearAttemptHistory()
         recoverer.clearRecoveryGuards()
         recoverer.clearTrackTypeDisables()

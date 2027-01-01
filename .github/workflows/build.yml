@@ -20,7 +20,26 @@ permissions:
   contents: read
 
 jobs:
+  # The external test package runs first: a source tree that does not compile or
+  # fails its JVM tests must never reach the release build.
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.1" "build-tools;37.0.0"
+      - name: Run the external test package
+        run: python3 Tests/run-tests.py --source . --gradle-arg=--max-workers=2
   build:
+    needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:

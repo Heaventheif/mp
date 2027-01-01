@@ -69,7 +69,9 @@ class ExternalPlayViewModel : ViewModel() {
         }
         if (scheme == "file" &&
             (!StorageAccessChecker.hasAnyMediaPermission(appContext) ||
-                isAppPrivateFile(appContext, uri))
+                isAppPrivateFile(appContext, uri) ||
+                // A media grant may not cover this file (e.g. audio only, or partial video).
+                uri.path?.let { File(it).canRead() } != true)
         ) {
             request.value = ExternalPlay(uri, nameOf(uri), ExternalPlayResult.NoAccess)
             intentHandled = true

@@ -34,6 +34,8 @@ internal class PlayerEngineHost(
 ) {
 
     lateinit var player: SeekFallbackPlayer
+
+    private var seekStepMs = 10_000L
         private set
     lateinit var paramsAuthority: PlaybackParamsAuthority
         private set
@@ -77,6 +79,13 @@ internal class PlayerEngineHost(
         audioFx = AudioFx(player, paramsAuthority, deps.appScope, deps.audioFxFlow) { active ->
             fxActive = active
             refreshOffload()
+        }
+
+        scope.launch {
+            deps.settings.seekStepSeconds.collect { seconds ->
+                seekStepMs = seconds * 1_000L
+                player.seekStepMs = seekStepMs
+            }
         }
 
         scope.launch {
@@ -198,7 +207,7 @@ internal class PlayerEngineHost(
                     transcoded != null && transcoded.first == ffmpegVideoFallbackUri
                 val keepVideoFfmpeg = preferFfmpegVideo &&
                     (newUri == ffmpegVideoFallbackUri ||
-                        (isTranscodeOfVideoFallback && newUri == transcoded?.second))
+                        (isTranscodeOfVideoFallback && newUri == transcoded.second))
                 val leftFfmpegItem =
                     newUri == null ||
                         (newUri != ffmpegFallbackUri && !keepVideoFfmpeg)
@@ -315,6 +324,7 @@ internal class PlayerEngineHost(
             preferFfmpegVideo = preferFfmpegVideo
         )
         player = newPlayer
+        newPlayer.seekStepMs = seekStepMs
         this.preferFfmpegAudio = preferFfmpegAudio
         this.preferFfmpegVideo = preferFfmpegVideo
         if (!preferFfmpegAudio) ffmpegFallbackUri = null

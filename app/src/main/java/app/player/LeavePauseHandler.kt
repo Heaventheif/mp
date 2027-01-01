@@ -4,7 +4,7 @@ import android.app.Activity
 import app.player.playback.client.SessionContract
 import app.player.playback.client.LeavePausePolicy
 import app.player.playback.client.OneShotSessionCommand
-import app.player.feature.video.PipStateHolder
+import app.player.feature.video.VideoSessionState
 
 class LeavePauseHandler(
     private val activity: Activity,
@@ -14,13 +14,11 @@ class LeavePauseHandler(
         container.appLogger
 ) {
 
-    fun pauseVideoIfPlaying(pip: PipStateHolder, videoBackgroundAudio: Boolean?) {
+    fun pauseVideoIfPlaying(videoSession: VideoSessionState, videoBackgroundAudio: Boolean?) {
 
-        if (pip.inPip.value || container.floatingState.active.value) return
-        // onUserLeaveHint can fire before onPictureInPictureModeChanged(true) is dispatched.
-        if (android.os.Build.VERSION.SDK_INT >= 24 && activity.isInPictureInPictureMode) return
+        if (container.floatingState.active.value) return
         // Wait for the stored setting before deciding to pause or keep playing.
-        if (!(pip.videoActive && videoBackgroundAudio == false)) return
+        if (!(videoSession.videoActive && videoBackgroundAudio == false)) return
         val conn = container.rootHost.activePlayerConnection
         if (conn == null) {
             OneShotSessionCommand.send(

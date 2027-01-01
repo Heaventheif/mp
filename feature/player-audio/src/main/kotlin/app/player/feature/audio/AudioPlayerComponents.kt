@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,7 +44,7 @@ internal fun AudioTimeline(
 ) {
     val position by conn.positionMs.collectAsStateWithLifecycle()
     val currentKey by conn.currentKey.collectAsStateWithLifecycle()
-    var previewMs by remember { mutableStateOf(-1L) }
+    var previewMs by remember { mutableLongStateOf(-1L) }
     Column {
         Row(Modifier.fillMaxWidth()) {
             Text(

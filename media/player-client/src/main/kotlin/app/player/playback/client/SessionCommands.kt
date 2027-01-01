@@ -5,8 +5,6 @@ import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
-import app.player.playback.client.SessionContract
-import app.player.playback.client.await
 
 object SessionCommands {
 

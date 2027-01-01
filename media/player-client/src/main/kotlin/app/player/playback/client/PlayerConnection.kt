@@ -26,6 +26,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -189,6 +190,8 @@ class PlayerConnection(
     @Volatile
     private var released = false
 
+    private val reconnectBudget = ReconnectBudget()
+
     private val settingsJobs = mutableListOf<kotlinx.coroutines.Job>()
 
     val bridge: PlayerSurfaceBinder = PlayerSurfaceBinder({ connector.controller })
@@ -248,8 +251,20 @@ class PlayerConnection(
             bridge.onDisconnected(c)
             if (!released) {
                 mirror.onControllerLost()
-                log.warn(TAG, "media controller disconnected; awaiting reconnection")
+                log.warn(TAG, "media controller disconnected; reconnecting")
+                scheduleReconnect()
             }
+        }
+    }
+
+    private fun scheduleReconnect() {
+        if (!reconnectBudget.tryAcquire(SystemClock.elapsedRealtime())) {
+            connector.markFailed()
+            return
+        }
+        scope.launch {
+            delay(RECONNECT_DELAY_MS)
+            if (!released) retryConnect()
         }
     }
 
@@ -402,20 +417,20 @@ class PlayerConnection(
         index: Int,
         contextTag: String,
         startOver: Boolean = false
-    ): Boolean {
-        // Mark a video request before the queue lands: PlayerStateMirror exposes
-        // hasItem/mediaType=video while the caller still awaits navigation.
-        if (items.getOrNull(index)?.type == MediaType.VIDEO) _videoOpenPending.value = true
-        val ok = queue.playItems(items, index, contextTag, startOver)
-        if (!ok) _videoOpenPending.value = false
-        return ok
+    ): Boolean = openingVideo(items.getOrNull(index)?.type == MediaType.VIDEO) {
+        queue.playItems(items, index, contextTag, startOver)
     }
 
     suspend fun playNext(entity: UiMedia) = queue.playNext(entity)
 
-    suspend fun playSingle(uri: Uri, name: String, type: Int): Boolean {
-        if (type == MediaType.VIDEO.code) _videoOpenPending.value = true
-        val ok = queue.playSingle(uri, name, type)
+    suspend fun playSingle(uri: Uri, name: String, type: Int): Boolean =
+        openingVideo(type == MediaType.VIDEO.code) { queue.playSingle(uri, name, type) }
+
+    // Marks a video request before the queue lands: PlayerStateMirror exposes
+    // hasItem/mediaType=video while the caller still awaits navigation.
+    private suspend fun openingVideo(isVideo: Boolean, open: suspend () -> Boolean): Boolean {
+        if (isVideo) _videoOpenPending.value = true
+        val ok = open()
         if (!ok) _videoOpenPending.value = false
         return ok
     }
@@ -453,7 +468,8 @@ class PlayerConnection(
 
         runWithController { c ->
             c.repeatMode = mode.code
-            scope.launch { settings.setRepeatMode(mode) }
+            // A failed preference write must not crash the connection scope.
+            scope.launch { suspendCatching { settings.setRepeatMode(mode) } }
         }
     }
 
@@ -462,7 +478,7 @@ class PlayerConnection(
         runWithController { c ->
             val value = !c.shuffleModeEnabled
             c.shuffleModeEnabled = value
-            scope.launch { settings.setShuffle(value) }
+            scope.launch { suspendCatching { settings.setShuffle(value) } }
         }
     }
 
@@ -592,20 +608,21 @@ class PlayerConnection(
 
         for (g in c.currentTracks.groups) {
             if (g.length == 0) continue
-            val f = g.getTrackFormat(0)
+            val selected = (0 until g.length).firstOrNull { g.isTrackSelected(it) }
+            val f = g.getTrackFormat(selected ?: 0)
+            val languages = (0 until g.length).mapNotNull { i ->
+                g.getTrackFormat(i).language?.trim()?.lowercase()
+                    ?.takeIf { it.isNotEmpty() && it != "und" }
+            }
             when (g.type) {
-                C.TRACK_TYPE_VIDEO -> if (videoWidth == null) {
+                C.TRACK_TYPE_VIDEO -> if (videoWidth == null || selected != null) {
                     videoWidth = f.width.takeIf { it > 0 }
                     videoHeight = f.height.takeIf { it > 0 }
                     fps = f.frameRate.takeIf { it > 0f }
                     videoMime = f.sampleMimeType
                 }
-                C.TRACK_TYPE_AUDIO ->
-                    f.language?.trim()?.lowercase()
-                        ?.takeIf { it.isNotEmpty() && it != "und" }?.let(audio::add)
-                C.TRACK_TYPE_TEXT ->
-                    f.language?.trim()?.lowercase()
-                        ?.takeIf { it.isNotEmpty() && it != "und" }?.let(subs::add)
+                C.TRACK_TYPE_AUDIO -> audio.addAll(languages)
+                C.TRACK_TYPE_TEXT -> subs.addAll(languages)
             }
         }
         val size = mirror.videoSize.value
@@ -621,6 +638,7 @@ class PlayerConnection(
     }
 
     private companion object {
+        private const val RECONNECT_DELAY_MS = 1_000L
         const val TAG = "PlayerConn"
     }
 }

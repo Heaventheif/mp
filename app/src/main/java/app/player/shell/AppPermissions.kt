@@ -1,6 +1,11 @@
 package app.player.shell
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.app.ActivityCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Text
@@ -38,7 +43,10 @@ class AppPermissionsState(
     private val openAllFilesSettings: () -> Unit,
     private val openAllFilesSettingsFallback: () -> Unit,
 
-    internal val allFilesSettingsPending: MutableState<Boolean>
+    internal val allFilesSettingsPending: MutableState<Boolean>,
+    private val hasRequestedRuntime: () -> Boolean = { false },
+    private val shouldShowRationale: (String) -> Boolean = { true },
+    private val openAppSettings: () -> Boolean = { false }
 ) {
 
     var audioPermGranted by mutableStateOf(StorageAccessChecker.hasMediaPermission(context, MediaType.AUDIO))
@@ -118,7 +126,15 @@ class AppPermissionsState(
                 }
             }
         } else {
-            launchRuntimePermissions(StorageAccessChecker.requiredMediaPermissions())
+            val required = StorageAccessChecker.requiredMediaPermissions()
+            // "Don't ask again": the system dialog closes at once, so send the user
+            // to the app settings page instead of a request that cannot succeed.
+            val rationale = required.any { shouldShowRationale(it) }
+            if (app.player.ui.common.permanentlyDenied(
+                    hasRequestedRuntime(), StorageAccessChecker.hasAnyMediaPermission(context), rationale
+                ) && openAppSettings()
+            ) return
+            launchRuntimePermissions(required)
         }
     }
 
@@ -147,6 +163,7 @@ fun rememberAppPermissionsState(
     val stateRef = remember { mutableStateOf<AppPermissionsState?>(null) }
 
     val allFilesSettingsPending = rememberSaveable { mutableStateOf(false) }
+    val runtimeRequested = rememberSaveable { mutableStateOf(false) }
 
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -159,7 +176,10 @@ fun rememberAppPermissionsState(
     val state = remember {
         AppPermissionsState(
             context, settings, libraryRefresh, appScope, deferredScan,
-            launchRuntimePermissions = { perms -> permLauncher.launch(perms) },
+            launchRuntimePermissions = { perms ->
+                runtimeRequested.value = true
+                permLauncher.launch(perms)
+            },
             openAllFilesSettings = {
                 allFilesLauncher.launch(StorageAccessChecker.allFilesAccessIntent(context))
             },
@@ -167,7 +187,19 @@ fun rememberAppPermissionsState(
                 allFilesLauncher.launch(StorageAccessChecker.allFilesAccessFallbackIntent())
             },
 
-            allFilesSettingsPending = allFilesSettingsPending
+            allFilesSettingsPending = allFilesSettingsPending,
+            hasRequestedRuntime = { runtimeRequested.value },
+            shouldShowRationale = { perm ->
+                (context as? Activity)?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, perm) } ?: true
+            },
+            openAppSettings = {
+                app.player.core.suspendCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }.isSuccess
+            }
         )
     }
     stateRef.value = state

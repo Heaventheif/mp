@@ -90,8 +90,7 @@ class OnlineSubServerStore(
         val t = token?.trim()?.takeIf { it.isNotEmpty() }
         val encrypted = if (t == null) null else tokenCrypto.encryptOrNull(t)
             ?: return SubServerSave.TokenNotSaved
-        if (t == null && u.isNotEmpty()) {
-
+        if (t == null) {
             val saved = suspendCatching { ds.data.first() }.getOrNull()
                 ?: return SubServerSave.TokenRequired
             // Decryptability, not mere presence: an invalidated Keystore key means no usable token.
@@ -100,8 +99,13 @@ class OnlineSubServerStore(
             if (subServerTokenRequired(hasToken, oldUrl, u)) return SubServerSave.TokenRequired
         }
         ds.edit {
+            // A token that fails to decrypt today may decrypt later: never let it
+            // follow the URL to a different endpoint.
+            val dropToken = encrypted == null &&
+                endpointChanged(it[K.subServerUrl] ?: "", u)
             it[K.subServerUrl] = u
             if (encrypted != null) it[K.subServerToken] = encrypted
+            else if (dropToken) it[K.subServerToken] = ""
         }
         return SubServerSave.Saved
     }
@@ -133,7 +137,10 @@ class OnlineSubServerStore(
             newUrl: String
         ): Boolean {
             if (!hasSavedToken) return false
-            return ServerEndpoint.endpointKeyOf(oldUrl) != ServerEndpoint.endpointKeyOf(newUrl)
+            return endpointChanged(oldUrl, newUrl)
         }
+
+        internal fun endpointChanged(oldUrl: String, newUrl: String): Boolean =
+            ServerEndpoint.endpointKeyOf(oldUrl) != ServerEndpoint.endpointKeyOf(newUrl)
     }
 }

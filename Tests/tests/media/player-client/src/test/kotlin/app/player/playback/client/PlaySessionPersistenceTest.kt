@@ -24,6 +24,7 @@ class PlaySessionPersistenceTest {
         override val shuffle = MutableStateFlow(false)
         override val defaultSpeed = MutableStateFlow(1f)
         override val holdSpeed = MutableStateFlow(1f)
+        override val seekStepSeconds = MutableStateFlow(10)
         override val videoBackgroundAudio = MutableStateFlow(false)
         override val sessionContext: Flow<String?> = MutableStateFlow(null)
         override val sessionMediaKey: Flow<String?> = MutableStateFlow(null)
@@ -31,6 +32,7 @@ class PlaySessionPersistenceTest {
         override suspend fun setShuffle(enabled: Boolean) {}
         override suspend fun setDefaultSpeed(speed: Float) {}
         override suspend fun setHoldSpeed(speed: Float) {}
+        override suspend fun setSeekStepSeconds(seconds: Int) {}
         override suspend fun setVideoBackgroundAudio(enabled: Boolean) {}
         override suspend fun setSession(contextTag: String, mediaKey: String?) {}
         override suspend fun setSessionMediaKey(key: String) {}

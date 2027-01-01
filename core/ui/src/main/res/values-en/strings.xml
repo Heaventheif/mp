@@ -61,4 +61,5 @@
     <string name="value_multiplier">×%s</string>
     <string name="transcode_reason_duration_unknown">The media duration could not be determined, so audio conversion was skipped.</string>
     <string name="transcode_reason_audio_decoder_unsupported">This device has no audio decoder for the file, so audio conversion was skipped.</string>
+    <string name="subtitle_reset">Reset to default</string>
 </resources>

@@ -21,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.player.feature.history.R
 import app.player.core.model.UiMedia
 import app.player.ui.common.AppIcons
 import app.player.ui.common.ConfirmDialog

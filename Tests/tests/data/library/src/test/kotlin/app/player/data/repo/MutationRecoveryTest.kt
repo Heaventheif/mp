@@ -167,6 +167,27 @@ class MutationRecoveryTest {
         assertNull(PendingRenameStore(journal).read())
     }
 
+    @Test
+    fun `a same-name row of another size is not adopted as the renamed file`() = runTest {
+        val oldKey = "content://media/old"
+        val otherKey = "content://media/other"
+        db.mediaDao().upsert(row(oldKey, name = "old-name.mkv"))
+        db.playbackStateDao().insertIfAbsent(
+            PlaybackStateEntity(oldKey, positionMs = 42_000L, speed = 1f, lastPlayedAt = 5L, playCount = 3)
+        )
+        PendingRenameStore(journal).write(oldKey = oldKey, newKey = null, finalName = "new-name.mkv")
+        // An unrelated file with the target name appeared in the same folder.
+        db.mediaDao().upsert(row(otherKey, name = "new-name.mkv").copy(sizeBytes = 2_000L))
+
+        mutations().recoverPendingRename()
+
+        assertNotNull("the old row must survive", db.mediaDao().byKey(oldKey))
+        assertEquals(2_000L, db.mediaDao().byKey(otherKey)?.sizeBytes)
+        assertNull(db.playbackStateDao().byKey(otherKey))
+        assertEquals(42_000L, db.playbackStateDao().byKey(oldKey)?.positionMs)
+        assertTrue(videoPrefs.renamedKeys.isEmpty())
+    }
+
     // -------------------------------------------------------- case B (keep retrying)
 
     @Test

@@ -119,15 +119,14 @@ internal fun defaultSubtitleBottom(
     boxSize: IntSize,
     defaultBottomFraction: Float,
     videoSize: PlayerVideoSize?,
-    aspectMode: Int,
-    inPip: Boolean
+    aspectMode: Int
 ): Float {
     val boxH = boxSize.height.toFloat()
     val boxW = boxSize.width.toFloat()
     if (boxH <= 0f || boxW <= 0f) return defaultBottomFraction
     val vr = videoSize?.aspectRatio ?: (16f / 9f)
     val frameH = when {
-        inPip || aspectMode == 1 || aspectMode == 2 -> boxH
+        aspectMode == 1 || aspectMode == 2 -> boxH
         aspectMode == 3 -> minOf(boxH, boxW * 3f / 4f)
         else -> minOf(boxH, boxW / vr)
     }

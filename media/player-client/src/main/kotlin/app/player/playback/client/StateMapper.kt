@@ -3,8 +3,6 @@ package app.player.playback.client
 import androidx.media3.common.C
 import androidx.media3.common.Tracks
 import app.player.core.model.MediaFormats
-import app.player.playback.client.UnsupportedFormat
-import app.player.playback.client.friendlyFormatName
 
 object StateMapper {
 

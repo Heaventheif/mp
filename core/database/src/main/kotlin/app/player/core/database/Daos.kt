@@ -166,11 +166,12 @@ interface MediaDao {
     suspend fun deleteStaleMissingKeysIfStillStale(keys: List<String>, cutoff: Long): Int
 
     @Query(
+        // An empty hash marks a transient read failure and must be retried like NULL.
         "SELECT EXISTS(SELECT 1 FROM media WHERE available = 1 AND dupKey IS NOT NULL " +
-                "AND contentHash IS NULL AND dupKey IN " +
+                "AND (contentHash IS NULL OR contentHash = '') AND dupKey IN " +
                 "(SELECT dupKey FROM media WHERE available = 1 AND dupKey IS NOT NULL " +
                 "GROUP BY dupKey HAVING COUNT(*) > 1 " +
-                "AND SUM(CASE WHEN contentHash IS NULL THEN 1 ELSE 0 END) > 0))"
+                "AND SUM(CASE WHEN contentHash IS NULL OR contentHash = '' THEN 1 ELSE 0 END) > 0))"
     )
     suspend fun hasUnhashedDupCandidates(): Boolean
 

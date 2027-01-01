@@ -42,4 +42,7 @@ interface TranscodeCoordinator : TranscodeEventsGate {
     fun wasAttempted(uri: Uri): Boolean
 
     fun beginTranscodeAttempt(): Long
+
+    /** Playback stopped: every URI may be attempted again on the next play. */
+    fun onPlaybackSessionEnded() {}
 }

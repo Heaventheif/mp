@@ -6,6 +6,7 @@
     <string name="settings_global_delay_desc">Initial offset applied to all subtitles, in seconds</string>
     <string name="settings_global_delay">Global subtitle delay</string>
     <string name="settings_cache_clear_failed">Failed to clear the cache</string>
+    <string name="settings_save_failed">Could not save the setting</string>
     <string name="settings_saf_permission_failed">Could not take folder permission</string>
     <string name="settings_cache_cleared">Cache cleared</string>
     <string name="settings_cache_clear">Clear cache</string>
@@ -58,4 +59,8 @@
     <string name="subtitle_style">Subtitle style</string>
     <string name="value_multiplier">×%s</string>
     <string name="value_multiplier_suffix">%s×</string>
+    <string name="settings_seek_step">Rewind / forward step</string>
+    <string name="settings_seek_step_desc">Used by the floating window and by double-tap in the player</string>
+    <string name="settings_seek_step_value">%1$d s</string>
+    <string name="sub_server_cleared">Server settings cleared</string>
 </resources>

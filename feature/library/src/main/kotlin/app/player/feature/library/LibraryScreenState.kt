@@ -90,7 +90,9 @@ fun rememberLibraryScreenState(type: MediaType): LibraryScreenState {
     val setSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
     val selectedKeys = rememberSaveable(type, stateSaver = setSaver) { mutableStateOf(emptySet<String>()) }
     val selectedFolders = rememberSaveable(type, stateSaver = setSaver) { mutableStateOf(emptySet<String>()) }
-    val state = remember {
+    // Keyed like its inputs: a reused composable switching type must not keep the
+    // previous type's MutableState objects.
+    val state = remember(type) {
         LibraryScreenState(browse, searchOpen, query, debounced, selectedKeys, selectedFolders)
     }
 

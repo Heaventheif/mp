@@ -1,4 +1,4 @@
-package app.player.data
+package app.player.core
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope

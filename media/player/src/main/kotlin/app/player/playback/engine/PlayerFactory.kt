@@ -9,17 +9,11 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
-import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
-import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
-import dev.nextplayer.ffmpeg.FfmpegAudioRenderer as NextFfmpegAudioRenderer
-import dev.nextplayer.ffmpeg.FfmpegLibrary as NextFfmpegLibrary
-import dev.nextplayer.ffmpeg.FfmpegVideoRenderer as NextFfmpegVideoRenderer
-import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.text.SubtitleParser
@@ -30,8 +24,8 @@ import app.player.media.dsp.PitchShiftNative
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object PlayerFactory {
 
-    /** True when the nextffmpeg FFmpeg natives loaded; without them no software renderer is registered. */
-    fun isFfmpegAvailable(): Boolean = NextFfmpegLibrary.isAvailable()
+    /** No FFmpeg decoder is bundled for now; true again once one is registered below. */
+    fun isFfmpegAvailable(): Boolean = false
 
     fun create(
         context: Context,
@@ -100,15 +94,11 @@ private fun buildPitchAudioSink(
 internal class PitchRenderersFactory(
     context: Context,
     private val pitchProcessor: PitchShiftAudioProcessor,
-    private val preferFfmpegAudio: Boolean = false,
-    private val preferFfmpegVideo: Boolean = false,
+    // Kept for the FFmpeg fallback path; unused until a decoder is bundled again.
+    @Suppress("UNUSED_PARAMETER") preferFfmpegAudio: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") preferFfmpegVideo: Boolean = false,
     private val subtitleOffsetUs: () -> Long = { 0L }
 ) : DefaultRenderersFactory(context) {
-
-    private companion object {
-
-        const val MAX_DROPPED_VIDEO_FRAMES_TO_NOTIFY = 50
-    }
 
     override fun buildTextRenderers(
         context: Context,
@@ -127,30 +117,6 @@ internal class PitchRenderersFactory(
         enableAudioTrackPlaybackParams: Boolean
     ): AudioSink? =
         buildPitchAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams, pitchProcessor)
-
-    override fun buildAudioRenderers(
-        context: Context,
-        extensionRendererMode: Int,
-        mediaCodecSelector: MediaCodecSelector,
-        enableDecoderFallback: Boolean,
-        audioSink: AudioSink,
-        eventHandler: Handler,
-        eventListener: AudioRendererEventListener,
-        out: ArrayList<Renderer>
-    ) {
-        super.buildAudioRenderers(
-            context, extensionRendererMode, mediaCodecSelector,
-            enableDecoderFallback, audioSink, eventHandler, eventListener, out
-        )
-        // nextffmpeg is the only FFmpeg audio decoder; it ships no armeabi-v7a libs.
-        if (!NextFfmpegLibrary.isAvailable()) return
-        val ffmpegAudio: Renderer = NextFfmpegAudioRenderer(eventHandler, eventListener, audioSink)
-        out.add(ffmpegAudio)
-        if (!preferFfmpegAudio) return
-        out.remove(ffmpegAudio)
-        val codecIndex = out.indexOfFirst { it is MediaCodecAudioRenderer }
-        out.add(if (codecIndex >= 0) codecIndex else 0, ffmpegAudio)
-    }
 
     // Public override (DEBT-6): widens the protected DefaultRenderersFactory
     // method so the renderer registration/ordering behaviour is unit-testable.
@@ -175,16 +141,5 @@ internal class PitchRenderersFactory(
             enableDecoderFallback, eventHandler, eventListener,
             allowedVideoJoiningTimeMs, out
         )
-        // Software video decoding (HEVC Main 10, VP8/VP9) comes from nextffmpeg only; it ships no armeabi-v7a libs.
-        if (!NextFfmpegLibrary.isAvailable()) return
-        val ffmpegVideo: Renderer = NextFfmpegVideoRenderer(
-            allowedVideoJoiningTimeMs, eventHandler, eventListener,
-            MAX_DROPPED_VIDEO_FRAMES_TO_NOTIFY
-        )
-        out.add(ffmpegVideo)
-        if (!preferFfmpegVideo) return
-        out.remove(ffmpegVideo)
-        val codecIndex = out.indexOfFirst { it is MediaCodecVideoRenderer }
-        out.add(if (codecIndex >= 0) codecIndex else 0, ffmpegVideo)
     }
 }

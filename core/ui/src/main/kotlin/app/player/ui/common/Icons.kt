@@ -180,9 +180,9 @@ object AppIcons {
             "M10.59,9.17L5.41,4 4,5.41l5.17,5.17 1.42,-1.42zM14.5,4l2.04,2.04L4,18.59 5.41,20 17.96,7.46 20,9.5V4h-5.5zM14.83,13.41l-1.42,1.42 3.13,3.13L14.5,20H20v-5.5l-2.04,2.04 -3.13,-3.13z"
         )
     }
-    val Pip: ImageVector by lazy {
+    val FloatingWindow: ImageVector by lazy {
         icon(
-            "Pip",
+            "FloatingWindow",
             "M19,11h-8v6h8v-6zM23,19V4.98C23,3.88 22.1,3 21,3H3c-1.1,0 -2,0.88 -2,1.98V19c0,1.1 0.9,2 2,2h18c1.1,0 2,-0.9 2,-2zm-2,0.02H3V4.97h18v14.05z"
         )
     }

@@ -182,6 +182,11 @@ tasks.withType<Test>().configureEach {
     maxHeapSize = "1536m"
 }
 """,
+    "feature/settings": """dependencies {
+    testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
+}
+""",
     "media/subtitle": """dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.xmlpull.api)
@@ -203,6 +208,7 @@ MODULE_TASKS = {
     "media/audio-dsp": ":media:audio-dsp:testDebugUnitTest",
     "media/player-client": ":media:player-client:testDebugUnitTest",
     "media/player": ":media:player:testDebugUnitTest",
+    "feature/settings": ":feature:settings:testDebugUnitTest",
     "media/subtitle": ":media:subtitle:testDebugUnitTest",
 }
 

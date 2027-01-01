@@ -59,10 +59,7 @@ fun AboutScreenContent(onBack: () -> Unit, feature: AboutFeature) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load() }
 
-    // FFmpeg 9.0.1 is LGPL-2.1+; shipped under LGPL-3.0 (THIRD_PARTY_NOTICES.md).
     val licenses = listOf(
-        LicenseEntry(R.string.license_ffmpeg, "LGPL-3.0+", R.raw.lgpl3_license),
-        LicenseEntry(R.string.license_nextffmpeg, "GPL-3.0", R.raw.gpl3_license),
         LicenseEntry(R.string.license_dav1d, "BSD-2-Clause", R.raw.bsd2_dav1d_license),
         LicenseEntry(R.string.license_signalsmith, "MIT", R.raw.mit_signalsmith_license),
         LicenseEntry(R.string.license_androidx, "Apache-2.0", R.raw.apache2_license)

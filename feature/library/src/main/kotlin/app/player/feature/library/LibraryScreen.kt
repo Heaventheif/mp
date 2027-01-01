@@ -18,7 +18,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.player.feature.library.R
 import app.player.core.model.LibraryFeedItem
 import app.player.core.model.MediaType
 import app.player.core.model.SortField
@@ -232,7 +231,8 @@ fun LibraryScreen(
             state = state,
             sort = sort,
             asc = asc,
-            scanning = scanning,
+            // Pull-to-refresh already shows its own indicator.
+            scanning = scanning && !pullRefreshing,
             permissionGranted = shell.permissionGranted,
             partialVideoAccess = shell.partialVideoAccess,
             onReselectVideos = shell.onReselectVideos,

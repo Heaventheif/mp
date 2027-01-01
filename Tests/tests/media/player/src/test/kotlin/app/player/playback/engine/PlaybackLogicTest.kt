@@ -1,7 +1,9 @@
 package app.player.playback.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -64,5 +66,16 @@ class PlaybackLogicTest {
         assertNull(computeSavedPosition(0L, 600_000L))
         assertNull(computeSavedPosition(4_999L, 600_000L))
         assertEquals(5_000L, computeSavedPosition(5_000L, 600_000L))
+    }
+}
+
+class ReloadSettleStateTest {
+
+    @Test
+    fun `a reload that ends the item is settled`() {
+        assertTrue(isReloadSettled(androidx.media3.common.Player.STATE_ENDED))
+        assertTrue(isReloadSettled(androidx.media3.common.Player.STATE_READY))
+        assertTrue(isReloadSettled(androidx.media3.common.Player.STATE_IDLE))
+        assertFalse(isReloadSettled(androidx.media3.common.Player.STATE_BUFFERING))
     }
 }

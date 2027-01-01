@@ -125,22 +125,8 @@ class MediaStoreScanner(
                 if (isApi29()) cursor.getString(10) else null,
                 if (isApi29()) null else cursor.getString(10)
             )
-            MediaEntity(
-                key = uri.toString(),
-                type = 0,
-                uri = uri.toString(),
-                displayName = name,
-                artist = artist,
-                sortKey = Normalize.naturalKey(name),
-                searchKey = Normalize.searchKey(name),
-                durationMs = duration,
-                sizeBytes = size,
-                dateModifiedSec = cursor.getLong(5),
-                mime = cursor.getString(6),
-                volume = volume,
-                source = 0,
-                folderPath = folder,
-                dupKey = dupKey(size, duration)
+            entity(
+                volume, uri, 0, name, folder, duration, size, cursor.getLong(5), cursor.getString(6), artist
             )
         }
     }
@@ -170,22 +156,8 @@ class MediaStoreScanner(
                 if (isApi29()) cursor.getString(6) else null,
                 if (isApi29()) null else cursor.getString(6)
             )
-            MediaEntity(
-                key = uri.toString(),
-                type = 1,
-                uri = uri.toString(),
-                displayName = name,
-                artist = null,
-                sortKey = Normalize.naturalKey(name),
-                searchKey = Normalize.searchKey(name),
-                durationMs = duration,
-                sizeBytes = size,
-                dateModifiedSec = cursor.getLong(4),
-                mime = cursor.getString(5),
-                volume = volume,
-                source = 0,
-                folderPath = folder,
-                dupKey = dupKey(size, duration)
+            entity(
+                volume, uri, 1, name, folder, duration, size, cursor.getLong(4), cursor.getString(5)
             )
         }
     }
@@ -251,28 +223,46 @@ class MediaStoreScanner(
                 }
             }
             val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
-            MediaEntity(
-                key = uri.toString(),
-                type = type,
-                uri = uri.toString(),
-                displayName = name,
-                artist = null,
-                sortKey = Normalize.naturalKey(name),
-                searchKey = Normalize.searchKey(name),
-                durationMs = duration,
-                sizeBytes = size,
-                dateModifiedSec = cursor.getLong(4),
-                mime = mime,
-                volume = volume,
-                source = 0,
-                folderPath = folder,
-                dupKey = dupKey(size, duration)
+            entity(
+                volume, uri, type, name, folder, duration, size, cursor.getLong(4), mime
             )
         }
     }
 
     private fun dedupeKey(folder: String, name: String): String =
-        (folder.ifEmpty { "" }.lowercase() + "|" + name.lowercase())
+        folder.lowercase() + "|" + name.lowercase()
+
+    private fun entity(
+        volume: String,
+        uri: Uri,
+        type: Int,
+        name: String,
+        folder: String,
+        durationMs: Long,
+        sizeBytes: Long,
+        dateModifiedSec: Long,
+        mime: String?,
+        artist: String? = null
+    ): MediaEntity {
+        val key = uri.toString()
+        return MediaEntity(
+            key = key,
+            type = type,
+            uri = key,
+            displayName = name,
+            artist = artist,
+            sortKey = Normalize.naturalKey(name),
+            searchKey = Normalize.searchKey(name),
+            durationMs = durationMs,
+            sizeBytes = sizeBytes,
+            dateModifiedSec = dateModifiedSec,
+            mime = mime,
+            volume = volume,
+            source = 0,
+            folderPath = folder,
+            dupKey = dupKey(sizeBytes, durationMs)
+        )
+    }
 
     private inline fun query(
         collection: Uri,

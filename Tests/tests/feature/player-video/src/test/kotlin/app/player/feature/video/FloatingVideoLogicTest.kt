@@ -75,6 +75,13 @@ class FloatingVideoLogicTest {
         assertEquals(1 to 1, created to released)
     }
 
+    @Test fun windowAspectFollowsPlayerMode() {
+        assertEquals(1.5f, FloatingGeometry.windowAspect(0, 1.5f, 2f))
+        assertEquals(2f, FloatingGeometry.windowAspect(1, 1.5f, 2f))
+        assertEquals(2f, FloatingGeometry.windowAspect(2, 1.5f, 2f))
+        assertEquals(4f / 3f, FloatingGeometry.windowAspect(3, 1.5f, 2f))
+    }
+
     @Test fun stateOpenCloseAndReturn() {
         val s = FloatingVideoState()
         s.open(0.1f)

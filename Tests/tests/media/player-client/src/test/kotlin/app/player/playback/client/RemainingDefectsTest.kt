@@ -88,6 +88,7 @@ class SubtitleChoiceResolutionTest {
         override val shuffle: Flow<Boolean> = MutableStateFlow(false)
         override val defaultSpeed: Flow<Float> = MutableStateFlow(1f)
         override val holdSpeed: Flow<Float> = MutableStateFlow(1f)
+        override val seekStepSeconds = MutableStateFlow(10)
         override val videoBackgroundAudio: Flow<Boolean> = MutableStateFlow(false)
         override val sessionContext: Flow<String?> = MutableStateFlow(null)
         override val sessionMediaKey: Flow<String?> = MutableStateFlow(null)
@@ -95,6 +96,7 @@ class SubtitleChoiceResolutionTest {
         override suspend fun setShuffle(enabled: Boolean) {}
         override suspend fun setDefaultSpeed(speed: Float) {}
         override suspend fun setHoldSpeed(speed: Float) {}
+        override suspend fun setSeekStepSeconds(seconds: Int) {}
         override suspend fun setVideoBackgroundAudio(enabled: Boolean) {}
         override suspend fun setSession(contextTag: String, mediaKey: String?) {}
         override suspend fun setSessionMediaKey(key: String) {}

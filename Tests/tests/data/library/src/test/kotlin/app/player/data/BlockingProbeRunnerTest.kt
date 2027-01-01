@@ -1,5 +1,7 @@
 package app.player.data
 
+import app.player.core.BlockingProbeRunner
+
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.withTimeout
@@ -93,10 +95,18 @@ class BlockingProbeRunnerTest {
         val release = CountDownLatch(1)
         try {
             val runner = BlockingProbeRunner(scope, maxStuck = 2)
+            // The four rejected calls must finish BEFORE the latch opens: releasing
+            // while some callers have not started yet let them take the freed slots.
+            val rejected = CountDownLatch(4)
             val calls = (1..6).map { i ->
-                async(Dispatchers.Default) { runner.run(60_000L) { release.await(); i } }
+                async(Dispatchers.Default) {
+                    val r = runner.run(60_000L) { release.await(); i }
+                    if (r == null) rejected.countDown()
+                    r
+                }
             }
-            withTimeout(2_000L) { while (!runner.saturated) delay(5) }
+            withTimeout(2_000L) { rejected.await() }
+            assertTrue(runner.saturated)
             release.countDown()
             val values = calls.awaitAll().mapNotNull { it?.getOrNull() }
             assertEquals("only maxStuck probes may reserve a slot", 2, values.size)

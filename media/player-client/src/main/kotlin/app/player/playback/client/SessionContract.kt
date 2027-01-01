@@ -35,8 +35,6 @@ object SessionContract {
     const val EXTRA_REPLACE_ITEM = "replace_item"
 
     const val ACTION_PAUSE_IF_PLAYING = "app.player.pause_if_playing"
-    const val ACTION_TOGGLE_PLAY_PAUSE = "app.player.toggle_play_pause"
-    const val ACTION_SEEK_TO_NEXT = "app.player.seek_to_next"
 
     // User-requested retry of the native pitch/voice engine after a crash marker.
     const val ACTION_RETRY_NATIVE_PITCH = "app.player.retry_native_pitch"

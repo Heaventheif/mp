@@ -18,12 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +59,6 @@ internal fun VideoTopBar(
     videoBackgroundAudio: Boolean,
     onBack: () -> Unit,
     onToggleVideoBackgroundAudio: () -> Unit,
-    onEnterPip: () -> Unit,
     onEnterFloating: () -> Unit,
     onLock: () -> Unit,
     onOpenSheet: (VideoSheetsState.() -> Unit) -> Unit
@@ -69,10 +66,6 @@ internal fun VideoTopBar(
     // The player chrome is always LTR (back on the left, menu on the right), whatever the
     // app language. Menu entries keep the app's own direction so Arabic labels still read RTL.
     val appDirection = LocalLayoutDirection.current
-    val context = LocalContext.current
-    val pipSupported = remember(context) {
-        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
-    }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         // Chrome density adapts to width: on compact portrait phones only the
         // highest-frequency actions stay on the bar (title needs room to be
@@ -83,7 +76,6 @@ internal fun VideoTopBar(
             val medium = !wide && maxWidth >= 400.dp
             val audioOnBar = wide || medium
             val speedOnBar = wide || medium
-            val pipOnBar = wide
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -123,7 +115,7 @@ internal fun VideoTopBar(
                 )
 
                 // U3: high-frequency actions sit directly on the chrome instead of
-                // being buried in the overflow menu (Subtitles / Audio / Speed / PiP / Lock).
+                // being buried in the overflow menu (Subtitles / Audio / Speed / Lock).
                 QuickChromeAction(AppIcons.Subtitles, stringResource(R.string.subtitle)) {
                     onOpenSheet { subs = true }
                 }
@@ -136,9 +128,6 @@ internal fun VideoTopBar(
                     QuickChromeAction(AppIcons.Run, stringResource(R.string.speed)) {
                         onOpenSheet { speed = true }
                     }
-                }
-                if (pipOnBar && pipSupported) {
-                    QuickChromeAction(AppIcons.Pip, stringResource(R.string.pip)) { onEnterPip() }
                 }
                 QuickChromeAction(AppIcons.Lock, stringResource(R.string.lock)) { onLock() }
 
@@ -178,14 +167,8 @@ internal fun VideoTopBar(
                                 )
                             ) { onShowMenu(false); onOpenSheet { speed = true } }
                         }
-                        if (!pipOnBar && pipSupported) {
-                            MenuEntry(
-                                AppIcons.Pip,
-                                stringResource(R.string.pip)
-                            ) { onShowMenu(false); onEnterPip() }
-                        }
                         MenuEntry(
-                            AppIcons.Pip,
+                            AppIcons.FloatingWindow,
                             stringResource(R.string.floating_video)
                         ) { onShowMenu(false); onEnterFloating() }
                         MenuEntry(

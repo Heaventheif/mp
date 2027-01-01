@@ -7,7 +7,7 @@ import app.player.domain.ServiceSettingsRepository
 import app.player.playback.client.PlayerConnection
 import app.player.playback.engine.PlaybackServiceDeps
 import app.player.playback.engine.SessionRestorer
-import app.player.feature.video.PipStateHolder
+import app.player.feature.video.VideoSessionState
 import app.player.shell.contracts.RootHostGate
 import kotlinx.coroutines.CoroutineScope
 
@@ -19,7 +19,7 @@ internal class PlaybackGraph(
     private val playbackSessionToken: (android.content.Context) -> androidx.media3.session.SessionToken
 ) {
 
-    internal val pipState: PipStateHolder = PipStateHolder()
+    internal val videoSession: VideoSessionState = VideoSessionState()
 
     internal val floatingState = app.player.feature.video.floating.FloatingVideoState()
 
@@ -94,6 +94,7 @@ internal class PlaybackGraph(
             override val settings = object : ServiceSettingsRepository {
                 override val videoBackgroundAudio get() = data.playbackPrefs.videoBackgroundAudio
                 override val preferredSubLanguage get() = data.subtitlePrefs.preferredSubLanguage
+                override val seekStepSeconds get() = data.playbackPrefs.seekStepSeconds
                 override suspend fun setSessionMediaKey(key: String) =
                     data.playbackPrefs.setSessionMediaKey(key)
             }

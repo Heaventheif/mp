@@ -128,9 +128,9 @@ class LibraryRepo(
     override suspend fun folderQueue(
         type: MediaType,
         uri: Uri,
-        displayName: String
+        name: String
     ): app.player.core.android.gates.FolderQueue? =
-        queries.folderQueue(type.code, uri, displayName)
+        queries.folderQueue(type.code, uri, name)
             ?.let { q ->
                 app.player.core.android.gates.FolderQueue(
                     q.items.map { it.toUiMedia() }, q.index, q.folder, q.volume

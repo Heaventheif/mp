@@ -1,16 +1,19 @@
 package app.player.service
 
-import kotlinx.coroutines.async
-import kotlinx.coroutines.withTimeoutOrNull
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.ContextCompat
+import app.player.core.BlockingProbeRunner
 import app.player.core.suspendCatching
 import app.player.playback.engine.transcode.TranscodeEnvironment
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class ContextTranscodeEnvironment(private val context: Context) : TranscodeEnvironment {
+
+    private companion object {
+        const val PROBE_TIMEOUT_MS = 10_000L
+    }
 
     private val appContext = context.applicationContext
 
@@ -21,51 +24,37 @@ class ContextTranscodeEnvironment(private val context: Context) : TranscodeEnvir
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
     )
 
-    // MediaMetadataRetriever blocks and is not cancellable: probe on a detached scope and bound the wait.
-    override suspend fun resolveDurationMs(sourceUri: Uri): Long {
-        val probe = probeScope.async {
+    // Both probes block and ignore cancellation: the runner caps how many may stay stuck.
+    private val probeRunner = BlockingProbeRunner(probeScope, maxStuck = 2)
+
+    override suspend fun resolveDurationMs(sourceUri: Uri): Long =
+        probeRunner.run(PROBE_TIMEOUT_MS) {
             val r = android.media.MediaMetadataRetriever()
             try {
                 r.setDataSource(appContext, sourceUri)
                 r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
                     ?.toLongOrNull()?.takeIf { it > 0L }
                     ?: androidx.media3.common.C.TIME_UNSET
-            } catch (e: Exception) {
-                androidx.media3.common.C.TIME_UNSET
             } finally {
                 runCatching { r.release() }
             }
-        }
-        return kotlinx.coroutines.withTimeoutOrNull(10_000L) { probe.await() }
-            ?: androidx.media3.common.C.TIME_UNSET.also { probe.cancel() }
-    }
+        }?.getOrNull() ?: androidx.media3.common.C.TIME_UNSET
 
-    // MediaCodecList/MediaExtractor block: probe on the IO scope and bound the wait.
-    override suspend fun hasPlatformAudioDecoder(sourceUri: Uri): Boolean {
-        val probe = probeScope.async {
+    // An unreadable or timed-out probe must not block the normal fallback path.
+    override suspend fun hasPlatformAudioDecoder(sourceUri: Uri): Boolean =
+        probeRunner.run(PROBE_TIMEOUT_MS) {
             val extractor = android.media.MediaExtractor()
             try {
                 extractor.setDataSource(appContext, sourceUri, null)
                 val codecs = android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS)
-                var sawAudio = false
-                for (i in 0 until extractor.trackCount) {
-                    val format = extractor.getTrackFormat(i)
-                    val mime = format.getString(android.media.MediaFormat.KEY_MIME) ?: continue
-                    if (!mime.startsWith("audio/")) continue
-                    sawAudio = true
-                    if (codecs.findDecoderForFormat(format) != null) return@async true
-                }
-                !sawAudio
-            } catch (e: Exception) {
-                // An unreadable probe must not block the normal fallback path.
-                true
+                val audio = (0 until extractor.trackCount)
+                    .map { extractor.getTrackFormat(it) }
+                    .filter { it.getString(android.media.MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+                audio.isEmpty() || audio.any { codecs.findDecoderForFormat(it) != null }
             } finally {
                 runCatching { extractor.release() }
             }
-        }
-        return withTimeoutOrNull(10_000L) { probe.await() }
-            ?: true.also { probe.cancel() }
-    }
+        }?.getOrNull() ?: true
 
     override fun startTranscodeService(sourceUri: Uri, displayName: String) {
         startTranscodeService(sourceUri, displayName, 0L)

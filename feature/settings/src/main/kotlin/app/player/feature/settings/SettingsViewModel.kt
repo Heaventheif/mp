@@ -46,6 +46,7 @@ class SettingsViewModel(
     val sendSubFingerprint: Flow<Boolean> = subServer.sendSubFingerprint
 
     val holdSpeed: Flow<Float> = playback.holdSpeed
+    val seekStepSeconds: Flow<Int> = playback.seekStepSeconds
 
     // U4: previously unreachable backend settings now exposed in Settings.
     val defaultSpeed: Flow<Float> = playback.defaultSpeed
@@ -65,8 +66,23 @@ class SettingsViewModel(
     )
     val cacheCleared: SharedFlow<Boolean> = _cacheCleared.asSharedFlow()
 
+    // Emitted when a setting could not be written (storage failure). The write
+    // failure is reported instead of crashing the app.
+    private val _saveFailed = MutableSharedFlow<Unit>(
+        replay = 0, extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val saveFailed: SharedFlow<Unit> = _saveFailed.asSharedFlow()
+
+    private fun persist(block: suspend () -> Unit) {
+        scope.launch {
+            if (suspendCatching { block() }.isFailure) _saveFailed.tryEmit(Unit)
+        }
+    }
+
     fun refreshCacheUsage() {
-        scope.launch { _cacheUsage.value = cache.usageBytes() }
+        scope.launch {
+            suspendCatching { _cacheUsage.value = cache.usageBytes() }
+        }
     }
 
     fun clearCache() {
@@ -96,40 +112,42 @@ class SettingsViewModel(
 
     suspend fun setSubtitleStyle(style: SubtitleStyle) { subtitles.setSubtitleStyle(style) }
 
-    fun applyLanguage(lang: String) { scope.launch { general.setLanguage(lang) } }
+    fun applyLanguage(lang: String) { persist { general.setLanguage(lang) } }
 
-    fun applyHoldSpeed(speed: Float) { scope.launch { playback.setHoldSpeed(speed) } }
+    fun applyHoldSpeed(speed: Float) { persist { playback.setHoldSpeed(speed) } }
+
+    fun applySeekStep(seconds: Int) { persist { playback.setSeekStepSeconds(seconds) } }
 
     fun applyPreferredSubLanguage(lang: String) {
-        scope.launch { subtitles.setPreferredSubLanguage(lang) }
+        persist { subtitles.setPreferredSubLanguage(lang) }
     }
 
     fun applySendSubFingerprint(enabled: Boolean) {
-        scope.launch { subServer.setSendSubFingerprint(enabled) }
+        persist { subServer.setSendSubFingerprint(enabled) }
     }
 
     fun applySubtitleStyle(style: SubtitleStyle) {
-        scope.launch { subtitles.setSubtitleStyle(style) }
+        persist { subtitles.setSubtitleStyle(style) }
     }
 
     fun applyDefaultSpeed(speed: Float) {
-        scope.launch { playback.setDefaultSpeed(speed) }
+        persist { playback.setDefaultSpeed(speed) }
     }
 
     fun applyVideoBackgroundAudio(enabled: Boolean) {
-        scope.launch { playback.setVideoBackgroundAudio(enabled) }
+        persist { playback.setVideoBackgroundAudio(enabled) }
     }
 
     fun applyGlobalSubDelayUs(us: Long) {
-        scope.launch { subtitles.setGlobalSubDelayUs(us) }
+        persist { subtitles.setGlobalSubDelayUs(us) }
     }
 
     fun applyShowHiddenFiles(enabled: Boolean) {
-        scope.launch { storage.setShowHiddenFiles(enabled) }
+        persist { storage.setShowHiddenFiles(enabled) }
     }
 
     fun addSafTree(uri: android.net.Uri) {
-        scope.launch {
+        persist {
             // Persisted only after the UI verified the persistable grant, so no
             // dead URIs land in the store; refresh so the new folder's media
             // shows up immediately instead of waiting for the next scan.
@@ -139,7 +157,7 @@ class SettingsViewModel(
     }
 
     fun removeSafTree(tree: String) {
-        scope.launch {
+        persist {
             // Full lifecycle cleanup lives in the library repository: media,
             // playback state, video prefs, durable subtitles, and the URI grant.
             library.removeSafTree(tree)
@@ -147,14 +165,14 @@ class SettingsViewModel(
     }
 
     fun applySubServer(url: String, token: String?) {
-        scope.launch {
+        persist {
             val result = subServer.setSubServer(url, token)
             _events.emit(result)
         }
     }
 
     fun applyClearSubServer() {
-        scope.launch { subServer.clearSubServer() }
+        persist { subServer.clearSubServer() }
     }
 
     suspend fun setSubServer(url: String, token: String?): SubServerSave =

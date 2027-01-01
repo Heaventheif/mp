@@ -23,7 +23,6 @@
     <string name="online_badge_hash">\u2713 %1$s</string>
     <string name="online_badge_rating">\u2605 %1$s</string>
     <string name="pause">Pause</string>
-    <string name="pip">Picture-in-picture</string>
     <string name="play">Play</string>
     <string name="previous">Previous</string>
     <string name="progress_state_fmt">%1$s of %2$s</string>
@@ -71,8 +70,9 @@
     <string name="value_multiplier">×%s</string>
     <string name="value_multiplier_suffix">%s×</string>
     <string name="floating_video">Floating window</string>
-    <string name="floating_back_10">Back 10 seconds</string>
-    <string name="floating_forward_10">Forward 10 seconds</string>
+    <string name="floating_back_seconds">Back %1$d seconds</string>
+    <string name="floating_forward_seconds">Forward %1$d seconds</string>
+    <string name="floating_expand">Back to full screen</string>
     <string name="floating_close">Close</string>
     <string name="floating_hint">Double-tap to return, long-press to close</string>
     <string name="floating_permission_needed">Allow “Display over other apps”, then try again</string>

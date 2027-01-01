@@ -26,8 +26,11 @@ fun transitionPlaybackParameters(
     return target
 }
 
+// ENDED is settled too: a reload in the last seconds of an item must not keep the
+// resume tracker in its reloading state until the 5 s timeout.
 fun isReloadSettled(playbackState: Int): Boolean =
-    playbackState == Player.STATE_READY || playbackState == Player.STATE_IDLE
+    playbackState == Player.STATE_READY || playbackState == Player.STATE_IDLE ||
+        playbackState == Player.STATE_ENDED
 
 /**
  * The voiceFallback state reported to clients by AudioFx.equalizerInfo().

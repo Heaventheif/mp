@@ -92,13 +92,20 @@ class PlaybackParamsAuthority(
         val sameItem = mediaId != null && mediaId == lastItemId
         lastItemId = mediaId
         val sessionSpeed = if (isVideo) null else mediaId?.let { audioSpeeds[it] }
+        val held = holdPreSpeed
         val speed = resolveItemTransitionSpeed(
             requestedForItem = explicit ?: sessionSpeed,
             declaredSpeed = declaredSpeed,
             // A new audio track never inherits the previous item's speed.
-            currentSpeed = if (isVideo || sameItem) player.playbackParameters.speed else 1f
+            currentSpeed = if (isVideo || sameItem) held ?: player.playbackParameters.speed else 1f
         )
-        writeIfChanged(paramsFor(isVideo, speed, audioPitch))
+        if (held != null) {
+            // Keep the hold speed playing; releasing must restore the new item's speed.
+            holdPreSpeed = speed
+            writeIfChanged(paramsFor(isVideo, player.playbackParameters.speed, audioPitch))
+        } else {
+            writeIfChanged(paramsFor(isVideo, speed, audioPitch))
+        }
     }
 
     fun onSpeedRequest(speed: Float) {

@@ -25,8 +25,6 @@ import app.player.playback.client.SessionContract.EXTRA_NEW_KEY
 import app.player.playback.client.SessionContract.ACTION_REPLACE_CURRENT
 import app.player.playback.client.SessionContract.EXTRA_REPLACE_ITEM
 import app.player.playback.client.SessionContract.ACTION_PAUSE_IF_PLAYING
-import app.player.playback.client.SessionContract.ACTION_TOGGLE_PLAY_PAUSE
-import app.player.playback.client.SessionContract.ACTION_SEEK_TO_NEXT
 import app.player.playback.client.SessionContract.HINT_UI_CONTROLLER
 import app.player.playback.client.HoldRestoreStep
 import app.player.playback.client.holdRestoreSequence
@@ -34,7 +32,6 @@ import app.player.playback.client.immediateFuture
 import app.player.playback.client.EXTRA_MEDIA_TYPE
 import app.player.playback.engine.ResumptionDecision
 import app.player.playback.engine.UiControllerTracker
-import app.player.playback.client.togglePlayPause
 import app.player.playback.engine.PlaybackParamsAuthority
 import app.player.playback.engine.HoldOwnership
 import app.player.playback.engine.PlaybackServiceDeps
@@ -229,8 +226,6 @@ class PlaybackService : MediaSessionService() {
 
                     .add(SessionCommand(ACTION_REPLACE_CURRENT, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_PAUSE_IF_PLAYING, Bundle.EMPTY))
-                    .add(SessionCommand(ACTION_TOGGLE_PLAY_PAUSE, Bundle.EMPTY))
-                    .add(SessionCommand(ACTION_SEEK_TO_NEXT, Bundle.EMPTY))
                     .build()
                 builder.setAvailableSessionCommands(sessionCommands)
             }
@@ -447,22 +442,13 @@ class PlaybackService : MediaSessionService() {
                     }
                 }
 
-                ACTION_PAUSE_IF_PLAYING, ACTION_TOGGLE_PLAY_PAUSE, ACTION_SEEK_TO_NEXT ->
-                    runPlayerAction(customCommand.customAction)
+                ACTION_PAUSE_IF_PLAYING -> {
+                    pauseIfPlaying()
+                    immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
 
                 else -> immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
             }
-        }
-
-        @Suppress("WrongConstant")
-        private fun runPlayerAction(action: String): ListenableFuture<SessionResult> {
-            when (action) {
-                ACTION_PAUSE_IF_PLAYING -> pauseIfPlaying()
-                ACTION_TOGGLE_PLAY_PAUSE -> togglePlayPause()
-                ACTION_SEEK_TO_NEXT -> seekToNext()
-                else -> return immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
-            }
-            return immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
     }
 
@@ -525,14 +511,5 @@ class PlaybackService : MediaSessionService() {
             button(CommandButton.ICON_PLAY, Player.COMMAND_PLAY_PAUSE, getString(R.string.play)),
             button(CommandButton.ICON_NEXT, Player.COMMAND_SEEK_TO_NEXT, getString(R.string.next))
         )
-    }
-
-    private fun togglePlayPause() {
-
-        player.togglePlayPause()
-    }
-
-    private fun seekToNext() {
-        player.seekToNext()
     }
 }

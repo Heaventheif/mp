@@ -43,7 +43,6 @@
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:resizeableActivity="true"
-            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
 
             <intent-filter>
@@ -86,11 +85,6 @@
             android:name=".feature.video.floating.FloatingVideoService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
-
-        <receiver
-            android:name=".service.PipActionReceiver"
-            android:exported="false" />
-
 
         <service
             android:name=".service.TranscodeForegroundService"

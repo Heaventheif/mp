@@ -34,6 +34,7 @@ interface FloatingVideoHost {
     val floatingState: FloatingVideoState
     val floatingSubtitleStyle: Flow<SubtitleStyle>
     val floatingBackgroundAudio: Flow<Boolean>
+    val floatingSeekStepSeconds: Flow<Int>
     fun acquireFloatingConnection(): PlayerConnection
     fun releaseFloatingConnection()
 }
@@ -90,17 +91,30 @@ class FloatingVideoService : Service() {
     private fun open() {
         val connection = host.acquireFloatingConnection().also { conn = it }
         val windowManager = FloatingVideoWindowManager(this).also { window = it }
-        val overlay = FloatingVideoOverlayView(windowManager.context, gestures) { controller?.onButton(it) }
+        val overlay = FloatingVideoOverlayView(windowManager.context, gestures) {
+            when (it) {
+                FloatingButton.EXPAND -> openPlayer()
+                FloatingButton.CLOSE -> close()
+                else -> controller?.onButton(it)
+            }
+        }
+        val mode = host.floatingState.aspectMode
+        overlay.setAspectMode(mode)
         view = overlay
         overlay.setSubtitleBottom(host.floatingState.subtitleBottom)
-        if (!windowManager.show(overlay, connection.videoSize.value?.aspectRatio ?: (16f / 9f))) {
+        val aspect = FloatingGeometry.windowAspect(
+            mode, connection.videoSize.value?.aspectRatio ?: (16f / 9f), host.floatingState.screenRatio
+        )
+        if (!windowManager.show(overlay, aspect)) {
             toast(R.string.floating_permission_needed)
             // The activity is already in the back: honour the background-audio setting.
             close()
             return
         }
-        controller = FloatingVideoController(connection, overlay, windowManager, scope).also {
-            it.start(host.floatingSubtitleStyle) { stopSelf() }
+        controller = FloatingVideoController(
+            connection, overlay, windowManager, scope, mode, host.floatingState.screenRatio
+        ).also {
+            it.start(host.floatingSubtitleStyle, host.floatingSeekStepSeconds) { stopSelf() }
         }
         overlay.showControls()
         if (!connection.isConnected.value) scope.launch { suspendCatching { connection.connect() } }
@@ -195,8 +209,14 @@ class FloatingVideoService : Service() {
             }
         }
 
-        fun start(context: Context, state: FloatingVideoState, subtitleBottom: Float): Boolean {
-            state.open(subtitleBottom)
+        fun start(
+            context: Context,
+            state: FloatingVideoState,
+            subtitleBottom: Float,
+            aspectMode: Int,
+            screenRatio: Float
+        ): Boolean {
+            state.open(subtitleBottom, aspectMode, screenRatio)
             return runCatching {
                 ContextCompat.startForegroundService(context, Intent(context, FloatingVideoService::class.java))
             }.onFailure { state.closed() }.isSuccess

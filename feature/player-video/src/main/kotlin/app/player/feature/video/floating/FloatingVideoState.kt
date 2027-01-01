@@ -13,9 +13,19 @@ class FloatingVideoState {
     var subtitleBottom = 0.08f
         private set
 
+    /** Aspect mode of the full-screen player when the window opened. */
+    var aspectMode = 0
+        private set
+
+    /** Long side / short side of the player area, used by zoom and stretch. */
+    var screenRatio = 16f / 9f
+        private set
+
     private var returnRequested = false
 
-    fun open(subtitleBottomFraction: Float) {
+    fun open(subtitleBottomFraction: Float, aspectMode: Int = 0, screenRatio: Float = 16f / 9f) {
+        this.aspectMode = aspectMode
+        this.screenRatio = screenRatio
         subtitleBottom = subtitleBottomFraction
         returnRequested = false
         _active.value = true

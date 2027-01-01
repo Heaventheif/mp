@@ -6,7 +6,7 @@ import app.player.core.log.AppLogger
 import app.player.core.android.AndroidAppLogger
 import app.player.domain.MediaActions
 import app.player.domain.usecase.DeleteMediaUseCase
-import app.player.feature.video.PipStateHolder
+import app.player.feature.video.VideoSessionState
 import app.player.playback.client.PlayerConnection
 import app.player.shell.contracts.RootContainer
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +35,7 @@ class AppContainer(context: Context) : RootContainer {
         data, appLogger, appScope, ::playbackSessionToken
     )
 
-    private val features = FeatureGraph(data, playback, ::pipReceiverComponent, appScope)
+    private val features = FeatureGraph(data, playback, appScope)
 
     override val rootHost get() = playback.rootHost
 
@@ -56,6 +56,7 @@ class AppContainer(context: Context) : RootContainer {
     override val floatingState get() = playback.floatingState
     val floatingSubtitleStyle get() = data.subtitlePrefs.subtitleStyle
     val floatingBackgroundAudio get() = data.playbackPrefs.videoBackgroundAudio
+    val floatingSeekStepSeconds get() = data.playbackPrefs.seekStepSeconds
     fun acquireFloatingConnection(): PlayerConnection = playback.connections.acquireFloating()
     fun releaseFloatingConnection() = playback.connections.releaseFloating()
 
@@ -70,7 +71,7 @@ class AppContainer(context: Context) : RootContainer {
     override val audioFxFeature get() = features.audioFxFeature
     override val aboutFeature get() = features.aboutFeature
 
-    val pipState: PipStateHolder get() = playback.pipState
+    val videoSession: VideoSessionState get() = playback.videoSession
 
     val externalPlayResolver get() = data.externalPlayResolver
 

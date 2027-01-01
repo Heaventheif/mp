@@ -32,9 +32,17 @@ class OffsetSubtitleParserFactory(
     override fun getCueReplacementBehavior(format: Format): Int =
         delegate.getCueReplacementBehavior(format)
 
+    /** Text parsers whose cues the merged store currently consults (test seam). */
+    internal val textParserCount: Int get() = parserStores.size
+
     override fun create(format: Format): SubtitleParser {
         val store = EmbeddedCueStore()
-        if (!isBitmapFormat(format)) parserStores.add(store)
+        if (!isBitmapFormat(format)) {
+            // Only one text renderer is active per item; a re-created parser
+            // replaces the previous store instead of accumulating cues.
+            parserStores.clear()
+            parserStores.add(store)
+        }
         return OffsetParser(delegate.create(format), isTextFormat(format), store)
     }
 

@@ -31,13 +31,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlin.math.max
 import kotlin.math.min
 import androidx.compose.ui.Alignment
@@ -47,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -253,9 +258,7 @@ fun AudioFxScreen(
             ) {
                 CircularProgressIndicator(Modifier.size(32.dp))
             }
-        } else if (freqs != null && freqs.isNotEmpty() &&
-            info != null && info.rangeMax > info.rangeMin
-        ) {
+        } else if (freqs != null && freqs.isNotEmpty() && info.rangeMax > info.rangeMin) {
             val min = info.rangeMin
             val max = info.rangeMax
             freqs.forEachIndexed { index, freq ->
@@ -366,6 +369,8 @@ internal fun formatBandFrequency(freqHz: Float): String {
     }
 }
 
+private const val PERSIST_DEBOUNCE_MS = 300L
+
 /**
  * Center-origin bipolar band slider: a 0 dB tick in the middle, the active fill
  * drawn from the center to the thumb, a dB readout, and double-tap-to-reset.
@@ -394,15 +399,19 @@ private fun BipolarBandSlider(
     )
     val a11yLabel = freqText
 
-    // Drag-end detection without relying on overload-specific parameters.
-    var wasDragging by remember { mutableStateOf(false) }
+    // Persist after any user edit: a tap may not show up as a drag transition.
+    var editCount by remember { mutableIntStateOf(0) }
     val onFinishNow by rememberUpdatedState(onFinish)
-    LaunchedEffect(sliderState) {
-        snapshotFlow { sliderState.isDragging }.collect { dragging ->
-            if (wasDragging && !dragging) onFinishNow()
-            wasDragging = dragging
-        }
+    var unsaved by remember { mutableStateOf(false) }
+    LaunchedEffect(editCount) {
+        if (editCount == 0) return@LaunchedEffect
+        delay(PERSIST_DEBOUNCE_MS)
+        snapshotFlow { sliderState.isDragging }.first { !it }
+        unsaved = false
+        onFinishNow()
     }
+    // Leaving the screen inside the debounce window must not drop the edit.
+    DisposableEffect(Unit) { onDispose { if (unsaved) onFinishNow() } }
 
     // Sync the thumb to external value changes (preset switch, restore defaults,
     // double-tap reset): rememberSliderState only seeds the first value.
@@ -447,6 +456,8 @@ private fun BipolarBandSlider(
                 if (enabled) {
                     val milliBels = (minMb + f * (maxMb - minMb)).toInt()
                     onValue(milliBels)
+                    unsaved = true
+                    editCount++
                 }
             },
             thumb = {
@@ -499,7 +510,10 @@ private fun BipolarBandSlider(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .semantics { contentDescription = a11yLabel }
+                .semantics {
+                    contentDescription = a11yLabel
+                    stateDescription = String.format(Locale.US, "%+.1f dB", valueMb / 100f)
+                }
         )
     }
 }

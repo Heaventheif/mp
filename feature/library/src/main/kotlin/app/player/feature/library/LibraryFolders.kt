@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.player.feature.library.R
 import app.player.core.model.FolderCount
 import app.player.ui.theme.IconSize
 import app.player.ui.common.AppIcons

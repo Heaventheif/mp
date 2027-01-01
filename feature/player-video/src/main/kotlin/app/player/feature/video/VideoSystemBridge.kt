@@ -1,10 +1,8 @@
 package app.player.feature.video
 
 import android.app.Activity
-import android.app.PictureInPictureParams
 import android.content.Context
 import android.media.AudioManager
-import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
@@ -43,14 +41,6 @@ internal interface VideoSystemBridge {
     fun setMusicStreamVolume(volume: Int)
 
     fun systemBrightnessFraction(): Float
-
-    val pipSupported: Boolean
-
-    fun isInPipMode(): Boolean
-
-    fun applyPipParams(params: PictureInPictureParams)
-
-    fun enterPip(params: PictureInPictureParams)
 }
 
 internal class AndroidVideoSystemBridge(
@@ -157,19 +147,6 @@ internal class AndroidVideoSystemBridge(
 
     override fun systemBrightnessFraction(): Float =
         currentSystemBrightnessFraction(appContext)
-
-    override val pipSupported: Boolean
-        get() = Build.VERSION.SDK_INT >= 26
-
-    override fun isInPipMode(): Boolean = activity?.isInPictureInPictureMode == true
-
-    override fun applyPipParams(params: PictureInPictureParams) {
-        activity?.setPictureInPictureParams(params)
-    }
-
-    override fun enterPip(params: PictureInPictureParams) {
-        if (pipSupported) activity?.enterPictureInPictureMode(params)
-    }
 
     private fun controller(view: View): WindowInsetsControllerCompat? {
         val w = activity?.window ?: return null

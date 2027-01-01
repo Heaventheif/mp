@@ -5,8 +5,6 @@ import android.content.Context
 import android.os.Bundle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import app.player.playback.client.DirectExecutor
-import app.player.playback.client.SessionContract
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +48,11 @@ class ControllerConnector(
     val connectFailed: StateFlow<Boolean> = _connectFailed
 
     suspend fun connect(): MediaController = gate.connect()
+
+    /** Surfaces the manual retry UI when automatic reconnection gives up. */
+    fun markFailed() {
+        _connectFailed.value = true
+    }
 
     private suspend fun buildWithRetries(): MediaController {
 

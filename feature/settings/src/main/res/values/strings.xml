@@ -6,6 +6,7 @@
     <string name="settings_global_delay_desc">إزاحة مبدئية لكل الترجمات بوثيقة الثانية</string>
     <string name="settings_global_delay">توقيت الترجمة العام</string>
     <string name="settings_cache_clear_failed">فشل مسح الذاكرة المؤقتة</string>
+    <string name="settings_save_failed">تعذّر حفظ الإعداد</string>
     <string name="settings_saf_permission_failed">فشل الحصول على إذن المجلد</string>
     <string name="settings_cache_cleared">تم مسح ذاكرة التخزين المؤقت</string>
     <string name="settings_cache_clear">مسح الذاكرة المؤقتة</string>
@@ -58,4 +59,8 @@
     <string name="subtitle_style">نمط الترجمة</string>
     <string name="value_multiplier">×%s</string>
     <string name="value_multiplier_suffix">%s×</string>
+    <string name="settings_seek_step">مدة التقديم والتأخير</string>
+    <string name="settings_seek_step_desc">تُستعمل في النافذة العائمة وعند النقر المزدوج على المشغّل</string>
+    <string name="settings_seek_step_value">%1$d ث</string>
+    <string name="sub_server_cleared">مُسحت إعدادات الخادم</string>
 </resources>

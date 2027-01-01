@@ -9,7 +9,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.session.MediaController
 import app.player.core.model.RepeatMode
-import app.player.playback.client.EXTRA_MEDIA_TYPE
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -100,7 +99,7 @@ internal class PlayerStateMirror(
         _speed.value = c.playbackParameters.speed
         _currentKey.value = c.currentMediaItem?.mediaId
         _currentTracks.value = mapTracks(c.currentTracks)
-        _videoSize.value = c.videoSize?.let { mapVideoSize(it) }
+        _videoSize.value = mapVideoSize(c.videoSize)
         _ended.value = c.playbackState == Player.STATE_ENDED
         _bufferingOrIdle.value =
             c.playbackState == Player.STATE_BUFFERING || c.playbackState == Player.STATE_IDLE

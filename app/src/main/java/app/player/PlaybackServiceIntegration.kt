@@ -7,6 +7,3 @@ import app.player.service.PlaybackService
 
 fun playbackSessionToken(context: Context): SessionToken =
     SessionToken(context, ComponentName(context, PlaybackService::class.java))
-
-fun pipReceiverComponent(context: Context): ComponentName =
-    ComponentName(context, app.player.service.PipActionReceiver::class.java)

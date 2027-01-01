@@ -14,6 +14,8 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object FakePlayer {
 
+    private val callLog = java.util.IdentityHashMap<Player, MutableList<String>>()
+
     fun create(initial: Map<String, Any?> = emptyMap()): Player {
         val values = ConcurrentHashMap<String, Any?>(initial)
         return Proxy.newProxyInstance(
@@ -23,12 +25,18 @@ object FakePlayer {
         ) as Player
     }
 
+    /** Method names invoked on a fake, in order. */
+    fun calls(player: Player): List<String> = synchronized(callLog) { callLog[player]?.toList() ?: emptyList() }
+
     private fun invoke(
         proxy: Any,
         values: ConcurrentHashMap<String, Any?>,
         method: Method,
         args: Array<out Any?>?
     ): Any? {
+        if (method.name != "toString" && method.name != "hashCode" && method.name != "equals") {
+            synchronized(callLog) { callLog.getOrPut(proxy as Player) { mutableListOf() } }.add(method.name)
+        }
         when (method.name) {
             "toString" -> return "FakePlayer"
             "hashCode" -> return System.identityHashCode(proxy)
@@ -36,6 +44,14 @@ object FakePlayer {
         }
         val argc = args?.size ?: 0
         val name = method.name
+        // A one-slot queue model: items are stored per index and replaceMediaItem
+        // records the replacement, so queue edits stay observable.
+        if (name == "getMediaItemAt" && argc == 1) return values["mediaItemAt:${args!![0]}"]
+        if (name == "replaceMediaItem" && argc == 2) {
+            values["mediaItemAt:${args!![0]}"] = args[1]
+            values["replaced"] = args[0] to args[1]
+            return null
+        }
         if (name.startsWith("get") && name.length > 3 && argc == 0) {
             val key = name.removePrefix("get").replaceFirstChar { it.lowercase() }
             return values[key] ?: default(method.returnType)

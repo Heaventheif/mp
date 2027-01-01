@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -125,6 +126,44 @@ class TranscodeSessionBridgeTest {
 
     private val item: MediaItem get() = MediaItem.Builder().setMediaId("k").setUri(src).build()
     private val sixHoursMs = 6L * 60L * 60L * 1000L
+
+    @Test
+    fun `leaving a transcoded item restores the source uri before deleting the result`() = runTest {
+        val source = Uri.parse("file:///tmp/a.mkv")
+        val result = Uri.parse("file:///tmp/transcoded_media/a.mp4")
+        val transcodedItem = MediaItem.fromUri(result)
+        val player = FakePlayer.create(
+            mapOf(
+                "currentMediaItem" to MediaItem.fromUri(Uri.parse("file:///tmp/b.mkv")),
+                "mediaItemCount" to 2,
+                "mediaItemAt:0" to transcodedItem,
+                "mediaItemAt:1" to MediaItem.fromUri(Uri.parse("file:///tmp/b.mkv"))
+            )
+        )
+        val repo = RecordingRepo()
+        val bridge = TranscodeSessionBridge(
+            player, repo, FakeEnv(), FallbackSession(backgroundScope),
+            DegradedPlaybackRecoverer(player, videoFallbackPending = { false }),
+            initialTranscoded = source to result
+        )
+
+        bridge.onItemTransitioned(MediaItem.fromUri(Uri.parse("file:///tmp/b.mkv")))
+
+        val item0 = player.getMediaItemAt(0)
+        assertEquals(source, item0.localConfiguration?.uri)
+        assertTrue("the result file is deleted after the restore", "delete" in repo.calls)
+    }
+
+    @Test
+    fun `degraded fallback keeps a user pause and resumes only when playing`() = runTest {
+        val paused = FakePlayer.create(mapOf("playWhenReady" to false, "currentMediaItem" to MediaItem.fromUri("file:///x"), "trackSelectionParameters" to androidx.media3.common.TrackSelectionParameters.DEFAULT))
+        assertTrue(DegradedPlaybackRecoverer(paused, videoFallbackPending = { false }).recoverWithoutVideo())
+        assertFalse("a paused item must not start", "play" in FakePlayer.calls(paused))
+
+        val playing = FakePlayer.create(mapOf("playWhenReady" to true, "currentMediaItem" to MediaItem.fromUri("file:///y"), "trackSelectionParameters" to androidx.media3.common.TrackSelectionParameters.DEFAULT))
+        assertTrue(DegradedPlaybackRecoverer(playing, videoFallbackPending = { false }).recoverWithoutVideo())
+        assertTrue("a playing item resumes", "play" in FakePlayer.calls(playing))
+    }
 
     @Test
     fun `known too-long duration fails attempt-tagged with attempt allocated before the check`() = runTest {

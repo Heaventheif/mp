@@ -31,12 +31,14 @@ internal class DegradedPlaybackRecoverer(
 
     fun playWithoutAudio() {
         val uri = player.currentMediaItem?.localConfiguration?.uri
+        // Keep a user pause: only resume when the item was playing or buffering to play.
+        val resume = player.playWhenReady
         suspendCatching {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
                 .build()
             player.prepare()
-            player.play()
+            if (resume) player.play()
         }.onSuccess {
             silentUri = uri
         }.onFailure { log.warn("Transcode", "playWithoutAudio failed", it) }
@@ -83,13 +85,14 @@ internal class DegradedPlaybackRecoverer(
         videoDisabledUri = uri
         val index = player.currentMediaItemIndex
         val position = player.currentPosition
+        val resume = player.playWhenReady
         val result = suspendCatching {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
                 .build()
             player.prepare()
             player.seekTo(index, position)
-            player.play()
+            if (resume) player.play()
         }
         result.onFailure { log.warn("Transcode", "recoverWithoutVideo failed", it) }
         return result.isSuccess

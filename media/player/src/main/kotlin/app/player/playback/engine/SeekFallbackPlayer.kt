@@ -5,6 +5,7 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
+import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -153,6 +154,22 @@ class SeekFallbackPlayer private constructor(
     // re-attach the same one; missing a form left the transfer empty whenever
     // the output arrived via View/Holder/TextureView.
     private val videoOutput = VideoOutputTracker()
+
+    /** User seek step; also drives the notification and headset seek buttons. */
+    @Volatile
+    var seekStepMs: Long = 10_000L
+
+    override fun getSeekBackIncrement(): Long = seekStepMs
+
+    override fun getSeekForwardIncrement(): Long = seekStepMs
+
+    override fun seekBack() = seekTo((currentPosition - seekStepMs).coerceAtLeast(0L))
+
+    override fun seekForward() {
+        val target = currentPosition + seekStepMs
+        val end = duration
+        seekTo(if (end != C.TIME_UNSET) target.coerceAtMost(end) else target)
+    }
 
     override fun setVideoSurface(surface: Surface?) {
         videoOutput.set(surface)

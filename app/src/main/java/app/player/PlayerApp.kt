@@ -19,6 +19,7 @@ class PlayerApp : Application(), app.player.playback.engine.PlaybackServiceHost,
     override val floatingState get() = container.floatingState
     override val floatingSubtitleStyle get() = container.floatingSubtitleStyle
     override val floatingBackgroundAudio get() = container.floatingBackgroundAudio
+    override val floatingSeekStepSeconds get() = container.floatingSeekStepSeconds
     override fun acquireFloatingConnection() = container.acquireFloatingConnection()
     override fun releaseFloatingConnection() = container.releaseFloatingConnection()
 

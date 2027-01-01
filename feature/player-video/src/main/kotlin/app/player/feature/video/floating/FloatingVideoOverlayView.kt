@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -13,7 +14,6 @@ import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.player.core.model.SubtitleStyle
@@ -31,9 +31,9 @@ internal interface FloatingGestureListener {
     fun onLongPress()
 }
 
-internal enum class FloatingButton { BACK, PLAY_PAUSE, FORWARD }
+internal enum class FloatingButton { BACK, PLAY_PAUSE, FORWARD, EXPAND, CLOSE }
 
-/** Square-cornered video, subtitles and exactly three buttons. */
+/** Square-cornered video, subtitles, playback buttons, expand and close. */
 @SuppressLint("ViewConstructor")
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class FloatingVideoOverlayView(
@@ -57,8 +57,16 @@ internal class FloatingVideoOverlayView(
     private val controlsHeight = dp(48)
     private val handleSize = dp(32)
 
-    private val back = label("−10", R.string.floating_back_10, FloatingButton.BACK)
-    private val forward = label("+10", R.string.floating_forward_10, FloatingButton.FORWARD)
+    private val back = icon(R.drawable.ic_float_rewind, FloatingButton.BACK)
+    private val forward = icon(R.drawable.ic_float_forward, FloatingButton.FORWARD)
+    private val expand = icon(R.drawable.ic_float_expand, FloatingButton.EXPAND).apply {
+        contentDescription = context.getString(R.string.floating_expand)
+        visibility = View.GONE
+    }
+    private val close = icon(R.drawable.ic_float_close, FloatingButton.CLOSE).apply {
+        contentDescription = context.getString(R.string.floating_close)
+        visibility = View.GONE
+    }
     private val playPause = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER
         setOnClickListener { press(FloatingButton.PLAY_PAUSE) }
@@ -105,17 +113,35 @@ internal class FloatingVideoOverlayView(
         addView(subtitleView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(controls, LayoutParams(LayoutParams.MATCH_PARENT, controlsHeight, Gravity.BOTTOM))
         addView(handle, LayoutParams(handleSize, handleSize, Gravity.BOTTOM or Gravity.RIGHT))
+        addView(expand, LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.LEFT))
+        addView(close, LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.RIGHT))
+        setSeekStep(10)
         setPlaying(false)
     }
 
-    private fun label(text: String, description: Int, button: FloatingButton) = TextView(context).apply {
-        this.text = text
-        textSize = 16f
-        setTextColor(Color.WHITE)
-        setShadowLayer(4 * density, 0f, 0f, Color.BLACK)
-        gravity = Gravity.CENTER
-        contentDescription = context.getString(description)
+    private fun icon(res: Int, button: FloatingButton) = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.CENTER
+        setImageResource(res)
+        // A dim circle keeps white icons readable over bright video.
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(0x66000000)
+        }
         setOnClickListener { press(button) }
+    }
+
+    fun setSeekStep(seconds: Int) {
+        back.contentDescription = context.getString(R.string.floating_back_seconds, seconds)
+        forward.contentDescription = context.getString(R.string.floating_forward_seconds, seconds)
+    }
+
+    /** Mirrors the full-screen player: 1 = zoom, 2 and 3 = fill, else fit. */
+    fun setAspectMode(mode: Int) {
+        playerView.resizeMode = when (mode) {
+            1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            2, 3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+            else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
     }
 
     private fun press(button: FloatingButton) {
@@ -137,7 +163,7 @@ internal class FloatingVideoOverlayView(
     }
 
     private fun setControlsVisible(visible: Boolean) {
-        listOf(controls, handle).forEach { v ->
+        listOf(controls, handle, expand, close).forEach { v ->
             v.animate().cancel()
             if (visible) {
                 if (v.visibility != View.VISIBLE) v.alpha = 0f
@@ -185,11 +211,11 @@ internal class FloatingVideoOverlayView(
         return r.contains(ev.x.toInt(), ev.y.toInt())
     }
 
-    // Everything except the three buttons is handled here (drag / resize / taps).
+    // Everything except the buttons is handled here (drag / resize / taps).
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
         // Decided on DOWN only: stealing a button's gesture later would move the window from stale coordinates.
         ev.actionMasked == MotionEvent.ACTION_DOWN &&
-            !(hits(back, ev) || hits(playPause, ev) || hits(forward, ev))
+            listOf(back, playPause, forward, expand, close).none { hits(it, ev) }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
@@ -222,9 +248,14 @@ internal class FloatingVideoOverlayView(
                     showControls()
                 } else if (ev.actionMasked == MotionEvent.ACTION_UP && !longFired) {
                     val now = ev.eventTime
-                    if (now - lastTap < ViewConfiguration.getDoubleTapTimeout()) listener.onDoubleTap()
-                    else showControls()
-                    lastTap = now
+                    if (now - lastTap < ViewConfiguration.getDoubleTapTimeout()) {
+                        // A third quick tap must not count as another double tap.
+                        lastTap = 0L
+                        listener.onDoubleTap()
+                    } else {
+                        showControls()
+                        lastTap = now
+                    }
                 }
             }
         }

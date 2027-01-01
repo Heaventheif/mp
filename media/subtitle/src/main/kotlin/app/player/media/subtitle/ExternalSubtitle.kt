@@ -11,6 +11,8 @@ object ExternalSubtitle {
     data class Entry(val startMs: Long, val endMs: Long, val text: String)
 
     internal const val DEFAULT_TTML_TICK_RATE = 1.0
+    // Longer hour counts are corrupt input, not a cue time.
+    private const val MAX_HOURS = 9_999L
     private const val MAX_TTML_ENTRIES = 50_000
     private const val MAX_TTML_CUE_CHARS = 8_192
 
@@ -19,9 +21,14 @@ object ExternalSubtitle {
     )
     private val ISO_DURATION = Regex("""PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?""")
     // Also strips WebVTT inline cue timestamps such as <00:01:23.456>.
+    // Tag bodies are length-bounded: an unterminated "<a" run must not make the
+    // scan quadratic on hostile cue text.
     private val TAGS = Regex(
-        """</?[a-zA-Z][^>]*>|\{\\[^}]*\}|<(?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3}>"""
+        """</?[a-zA-Z][^>]{0,400}>|\{\\[^}]{0,200}\}|<(?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3}>"""
     )
+    private val MULTI_SPACE = Regex("[ \\t]+")
+    private val COLON_TIME = Regex("""(\d{1,5}):(\d{1,2})(?::(\d{1,2})(?:[.,](\d{1,3}))?)?""")
+    private val TICK_TIME = Regex("""(\d{1,15}(?:\.\d{1,6})?)(ms|s|t|h|m)?""", RegexOption.IGNORE_CASE)
     // M3/U2: basic formatting is PRESERVED for the renderer; only these
     // tags survive the generic strip, plus {\anN} position overrides.
     private val KEPT_TAGS = setOf("<i>", "</i>", "<b>", "</b>", "<u>", "</u>")
@@ -142,7 +149,7 @@ object ExternalSubtitle {
     }
 
     private fun cleanTtml(s: String): String =
-        s.lines().joinToString("\n") { it.trim().replace(Regex("[ \\t]+"), " ") }.trim()
+        s.lines().joinToString("\n") { it.trim().replace(MULTI_SPACE, " ") }.trim()
 
     private fun parseTimed(text: String, isVtt: Boolean): List<Entry> {
         val out = ArrayList<Entry>()
@@ -169,6 +176,7 @@ object ExternalSubtitle {
         val m = p[1].toLongOrNull() ?: return null
         val sec = p[2].toLongOrNull() ?: return null
         val cs = p[3].padEnd(2, '0').take(2).toLongOrNull() ?: return null
+        if (h > MAX_HOURS) return null
         return ((h * 60 + m) * 60 + sec) * 1000 + cs * 10
     }
 
@@ -203,18 +211,19 @@ object ExternalSubtitle {
             return (h * 3_600_000) + (min * 60_000) + (sec * 1000).toLong()
         }
         val t = s.trim().removePrefix("PT")
-        val colon = Regex("""(\d+):(\d{1,2})(?::(\d{1,2})(?:[.,](\d{1,3}))?)?""")
-        colon.matchEntire(t)?.let { m ->
+        COLON_TIME.matchEntire(t)?.let { m ->
             val g = m.groupValues
-            val h = g[1].toLong()
-            val min = g[2].toLong()
-            val sec = g[3].takeIf { it.isNotEmpty() }?.toLong() ?: 0L
-            val ms = g[4].takeIf { it.isNotEmpty() }?.padEnd(3, '0')?.take(3)?.toLong() ?: 0L
+            // Bounded groups and toLongOrNull: a hostile hour count must not throw
+            // out of the whole parse or wrap the timestamp.
+            val h = g[1].toLongOrNull() ?: return null
+            val min = g[2].toLongOrNull() ?: return null
+            val sec = g[3].takeIf { it.isNotEmpty() }?.toLongOrNull() ?: 0L
+            val ms = g[4].takeIf { it.isNotEmpty() }?.padEnd(3, '0')?.take(3)?.toLongOrNull() ?: 0L
+            if (h > MAX_HOURS) return null
             return ((h * 60 + min) * 60 + sec) * 1000 + ms
         }
 
-        val ticks = Regex("""(\d+(?:\.\d+)?)(ms|s|t|h|m)?""", RegexOption.IGNORE_CASE)
-        ticks.matchEntire(t)?.let { m ->
+        TICK_TIME.matchEntire(t)?.let { m ->
             val v = m.groupValues[1].toDoubleOrNull() ?: return null
             return when (m.groupValues[2].lowercase()) {
                 "ms" -> v.toLong()

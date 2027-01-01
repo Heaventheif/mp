@@ -18,6 +18,7 @@ import app.player.core.model.VideoPrefs
 import app.player.domain.StorageSettingsRepository
 import app.player.domain.SubtitleSettingsRepository
 import app.player.domain.VideoPreferencesRepository
+import app.player.domain.MediaActions
 import app.player.data.repo.LibraryRepo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,7 @@ class AndroidMediaActionsDeleteManyTest {
     private val deletedSafUris = mutableListOf<Uri>()
     private var requestAvailable = true
     private var safDeleteSucceeds = true
+    private val deletedFilesRowUris = mutableListOf<Uri>()
 
     @Before
     fun setUp() {
@@ -89,6 +91,10 @@ class AndroidMediaActionsDeleteManyTest {
                     deletedSafUris += uri
                     true
                 } else false
+            },
+            filesRowDelete = { uri ->
+                deletedFilesRowUris += uri
+                true
             }
         )
     }
@@ -98,6 +104,7 @@ class AndroidMediaActionsDeleteManyTest {
         db.close()
         requestedUris.clear()
         deletedSafUris.clear()
+        deletedFilesRowUris.clear()
     }
 
     private fun safItem(key: String) = UiMedia(
@@ -125,6 +132,38 @@ class AndroidMediaActionsDeleteManyTest {
         volume = "external_primary",
         source = MediaSource.MEDIA_STORE
     )
+
+    private fun filesRowItem(key: String) =
+        mediaItem(key).copy(uri = "content://media/external_primary/file/$key")
+
+    @Test
+    fun `api30 single Files row is deleted directly without a request`() = runTest {
+        val outcome = actions.delete(filesRowItem("f1"))
+
+        assertEquals(MediaActions.DeleteOutcome.Done, outcome)
+        assertTrue(requestedUris.isEmpty())
+        assertEquals(1, deletedFilesRowUris.size)
+    }
+
+    @Test
+    fun `api30 Files rows stay out of the consent request and wait for it`() = runTest {
+        val outcome = actions.deleteMany(listOf(mediaItem("m1"), filesRowItem("f1"), safItem("s1")))
+
+        assertEquals(listOf("m1"), outcome.consent?.keys)
+        assertEquals(setOf("f1", "s1"), outcome.deferredSafKeys.toSet())
+        assertTrue(outcome.doneKeys.isEmpty())
+        assertTrue(deletedFilesRowUris.isEmpty())
+        assertEquals(1, requestedUris.size)
+    }
+
+    @Test
+    fun `api30 Files-only batch deletes without a dialog`() = runTest {
+        val outcome = actions.deleteMany(listOf(filesRowItem("f1"), filesRowItem("f2")))
+
+        assertNull(outcome.consent)
+        assertEquals(listOf("f1", "f2"), outcome.doneKeys)
+        assertEquals(0, outcome.failedCount)
+    }
 
     @Test
     fun `api30 consent defers SAF deletion so cancel deletes nothing`() = runTest {

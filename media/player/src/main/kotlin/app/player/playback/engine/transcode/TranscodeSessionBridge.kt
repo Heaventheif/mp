@@ -49,6 +49,9 @@ internal class TranscodeSessionBridge(
     internal fun onItemTransitioned(mediaItem: MediaItem?) {
         val active = activeTranscoded
         if (active != null && mediaItem?.localConfiguration?.uri != active.second) {
+            // The queue item still points at the result: put the source back before
+            // the result file is deleted, so PREVIOUS reopens a playable file.
+            restoreSourceInQueue(active)
             cleanupTranscodedOutput()
         }
 
@@ -350,6 +353,16 @@ internal class TranscodeSessionBridge(
                 repo.updateState(TranscodeState.Idle)
             }
         }
+    }
+
+    private fun restoreSourceInQueue(active: Pair<Uri, Uri>) {
+        val index = (0 until player.mediaItemCount)
+            .firstOrNull { player.getMediaItemAt(it).localConfiguration?.uri == active.second }
+            ?: return
+        val item = player.getMediaItemAt(index)
+        suspendCatching {
+            player.replaceMediaItem(index, item.buildUpon().setUri(active.first).build())
+        }.onFailure { log.warn("Transcode", "restoring the source uri failed", it) }
     }
 
     private fun cleanupTranscodedOutput() {

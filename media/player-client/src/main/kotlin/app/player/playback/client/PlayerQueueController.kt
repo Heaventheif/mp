@@ -9,10 +9,6 @@ import androidx.media3.session.MediaController
 import app.player.core.model.MediaType
 import app.player.core.model.UiMedia
 import app.player.core.log.AppLogger
-import app.player.playback.client.EXTRA_MEDIA_TYPE
-import app.player.playback.client.toMediaItem
-import app.player.playback.client.withInitialSpeed
-import app.player.playback.client.withInitialSubtitleDelay
 import app.player.core.suspendCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -56,8 +52,15 @@ internal class PlayerQueueController(
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun onItemRenamed(oldKey: String, updated: UiMedia) {
-        val c = controller() ?: return
         if (oldKey != updated.key) onKeyRemapped(oldKey, updated.key)
+        val c = controller()
+        if (c == null) {
+            // No queue to patch, but session restore must still find the new key.
+            scope.launch {
+                if (settings.sessionMediaKey.first() == oldKey) settings.setSessionMediaKey(updated.key)
+            }
+            return
+        }
 
         val fresh = updated.toMediaItem().let { item ->
             if (updated.type == MediaType.VIDEO) {

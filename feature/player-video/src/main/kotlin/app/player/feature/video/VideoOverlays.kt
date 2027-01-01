@@ -165,8 +165,7 @@ fun VideoInfoDialog(conn: PlayerConnection, onDismiss: () -> Unit) {
 @Composable
 internal fun VideoSurface(
     conn: PlayerConnection,
-    aspectMode: Int,
-    inPip: Boolean
+    aspectMode: Int
 ) {
     AndroidView(
         factory = { ctx ->
@@ -186,13 +185,12 @@ internal fun VideoSurface(
         },
         update = { playerView ->
             playerView.resizeMode = when {
-                inPip -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                 aspectMode == 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 aspectMode == 2 || aspectMode == 3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                 else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
             }
         },
-        modifier = if (aspectMode == 3 && !inPip) {
+        modifier = if (aspectMode == 3) {
 
             Modifier.aspectRatio(4f / 3f)
         } else {
@@ -207,11 +205,10 @@ internal fun SubtitleBottomTracker(
     boxSize: IntSize,
     videoSize: app.player.playback.client.PlayerVideoSize?,
     aspectMode: Int,
-    inPip: Boolean,
     out: MutableFloatState
 ) {
     val eff = subBottom.value ?: defaultSubtitleBottom(
-        boxSize, DEFAULT_SUB_BOTTOM, videoSize, aspectMode, inPip
+        boxSize, DEFAULT_SUB_BOTTOM, videoSize, aspectMode
     )
     SideEffect { out.floatValue = eff }
 }
@@ -223,14 +220,12 @@ internal fun SubtitleOverlayLayer(
     boxSize: IntSize,
     subtitleStyle: SubtitleStyle,
     bottomState: State<Float>,
-    inPip: Boolean,
     subtitleViewRef: androidx.compose.runtime.MutableState<OutlineSubtitleView?>
 ) {
     val effectiveBottom = bottomState.value
     // Text and outline share one reference (the fitted video height), so their
-    // proportion holds in portrait, landscape and picture-in-picture.
+    // proportion holds in portrait and landscape.
     val frameH = subtitleFrameHeight(boxSize, videoSize?.aspectRatio ?: (16f / 9f))
-    val subBottomNow = if (inPip) minOf(effectiveBottom, 0.08f) else effectiveBottom
     AndroidView(
         factory = { ctx ->
             OutlineSubtitleView(ctx).also { subtitleViewRef.value = it }
@@ -241,7 +236,7 @@ internal fun SubtitleOverlayLayer(
             sv.textColor = subtitleStyle.textColor
             sv.outlineColor = subtitleStyle.outlineColor
             sv.outlineWidthPx = subtitleStyle.outlineFraction * frameH
-            sv.bottomPaddingFraction = subBottomNow
+            sv.bottomPaddingFraction = effectiveBottom
         },
         modifier = Modifier.fillMaxSize()
     )

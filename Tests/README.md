@@ -34,5 +34,5 @@ returns Gradle's exit code.
 ## Covered modules
 
 `app`, `core/model`, `core/database`, `data/library`, `data/online`, `data/prefs`,
-`feature/library`, `feature/player-audio`, `feature/player-video`,
+`feature/library`, `feature/player-audio`, `feature/player-video`, `feature/settings`,
 `media/audio-dsp`, `media/player-client`, `media/player`, and `media/subtitle`.

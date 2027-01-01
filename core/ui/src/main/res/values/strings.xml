@@ -61,4 +61,5 @@
     <string name="value_multiplier">×%s</string>
     <string name="transcode_reason_duration_unknown">تعذر تحديد مدة الملف، لذا تم تخطي تحويل الصوت.</string>
     <string name="transcode_reason_audio_decoder_unsupported">لا يوجد على هذا الجهاز مفكك ترميز صوتي لهذا الملف، لذا تم تخطي تحويل الصوت.</string>
+    <string name="subtitle_reset">استعادة الافتراضي</string>
 </resources>

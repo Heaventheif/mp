@@ -36,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.player.ui.theme.IconSize
-import app.player.feature.settings.R
 import app.player.ui.theme.Space
 import app.player.core.model.ServerEndpoint
 import app.player.core.model.SubServerSave
@@ -57,6 +56,11 @@ fun SettingsScreen(feature: SettingsFeature, onMenu: () -> Unit, onMessage: (Int
     var showStyleSheet by rememberSaveable { mutableStateOf(false) }
 
     val subtitleStyle by vm.subtitleStyle.collectAsStateWithLifecycle(initialValue = SubtitleStyle())
+
+    // Any setting write that fails (storage full or unreadable) is reported once.
+    LaunchedEffect(vm) {
+        vm.saveFailed.collect { onMessage(R.string.settings_save_failed) }
+    }
 
     Column(
         Modifier
@@ -189,6 +193,34 @@ private fun PlaybackSection(vm: SettingsViewModel) {
     val defaultSpeed by vm.defaultSpeed.collectAsStateWithLifecycle(initialValue = 1f)
     val videoBackgroundAudio by vm.videoBackgroundAudio.collectAsStateWithLifecycle(initialValue = false)
 
+    val seekStep by vm.seekStepSeconds.collectAsStateWithLifecycle(initialValue = 10)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+    ) {
+        Text(stringResource(R.string.settings_seek_step))
+        Text(
+            stringResource(R.string.settings_seek_step_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(5, 10, 15, 30, 60).forEach { value ->
+                val selected = seekStep == value
+                TextButton(onClick = { vm.applySeekStep(value) }) {
+                    Text(
+                        stringResource(R.string.settings_seek_step_value, value),
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -294,7 +326,7 @@ private fun StorageSection(vm: SettingsViewModel, onMessage: (Int) -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        safTrees.sortedBy { it.toString() }.forEach { tree ->
+        safTrees.sorted().forEach { tree ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -576,7 +608,8 @@ private fun SubServerSection(vm: SettingsViewModel, onMessage: (Int) -> Unit) {
     ) {
         TextButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.sub_server_clear)) }
         TextButton(
-            enabled = !urlInvalid,
+            // Not debounced: an invalid URL must never be savable.
+            enabled = urlText.isBlank() || ServerEndpoint.looksAcceptable(urlText),
             onClick = {
                 // Saving an empty URL clears the server: confirm first.
                 if (urlText.isBlank() && (!savedUrl.isNullOrEmpty() || hasToken)) {
@@ -595,6 +628,7 @@ private fun SubServerSection(vm: SettingsViewModel, onMessage: (Int) -> Unit) {
             onConfirm = {
                 urlText = ""; tokenText = ""
                 vm.applyClearSubServer()
+                onMessage(R.string.sub_server_cleared)
             },
             onDismiss = { confirmClear = false },
             confirmLabel = stringResource(R.string.sub_server_clear)

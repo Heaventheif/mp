@@ -275,8 +275,9 @@ internal fun BoxScope.GestureHints(
         // U2: swipe-to-seek delta with the projected target timestamp.
         val deltaSec = gestureValue.value
         val sign = if (deltaSec >= 0) "+" else "−"
-        // Same anchor as the commit in VideoGestures: captured when the swipe starts.
-        val anchorMs = androidx.compose.runtime.remember { positionMs.value }
+        // Same anchor as the commit in VideoGestures: captured when the swipe starts
+        // (keyed on the mode so a later swipe does not reuse an old position).
+        val anchorMs = androidx.compose.runtime.remember(gestureMode.value) { positionMs.value }
         val target = (anchorMs + deltaSec * 1000f).toLong()
             .coerceIn(0L, if (durationMs.value > 0) durationMs.value else Long.MAX_VALUE)
         CenterGestureHint(

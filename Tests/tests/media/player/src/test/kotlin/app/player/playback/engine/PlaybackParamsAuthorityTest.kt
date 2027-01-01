@@ -119,6 +119,19 @@ class PlaybackParamsAuthorityTest {
     }
 
     @Test
+    fun `item transition during a hold restores the new item speed on release`() {
+        val player = playerWith(videoItem("k6"), speed = 1.5f)
+        val authority = PlaybackParamsAuthority(player)
+
+        assertTrue(authority.beginHold(3f))
+        authority.onItemTransition(isVideo = true, declaredSpeed = 1.25f)
+        assertEquals(3f, player.playbackParameters.speed)
+
+        authority.restoreHoldSpeed()
+        assertEquals(1.25f, player.playbackParameters.speed)
+    }
+
+    @Test
     fun `beginHold stores pre-hold speed and restoreHoldSpeed returns to it`() {
         val player = playerWith(videoItem("k5"), speed = 1.5f)
         val authority = PlaybackParamsAuthority(player)

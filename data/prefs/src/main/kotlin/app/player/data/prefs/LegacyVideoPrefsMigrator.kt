@@ -64,6 +64,10 @@ class LegacyVideoPrefsMigrator(
             )
             try {
                 if (dao.insertIfAbsent(row) != -1L) imported++ else present++
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // A cancelled import is not a failed row; stop here and let the
+                // next launch retry instead of reporting every key as failed.
+                throw e
             } catch (e: Exception) {
                 failed += mediaKey
                 log.warn("VideoPrefsMigrator", "legacy insert failed for $mediaKey; file kept", e)

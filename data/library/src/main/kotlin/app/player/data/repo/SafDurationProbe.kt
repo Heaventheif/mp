@@ -4,7 +4,7 @@ import app.player.core.database.MediaDao
 import app.player.core.log.AppLogger
 import app.player.core.suspendCatching
 import app.player.data.source.MediaStoreScanner
-import app.player.data.BlockingProbeRunner
+import app.player.core.BlockingProbeRunner
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
