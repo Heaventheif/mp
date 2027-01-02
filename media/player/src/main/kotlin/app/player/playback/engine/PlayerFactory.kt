@@ -5,6 +5,8 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -21,25 +23,32 @@ import androidx.media3.extractor.text.SubtitleParser
 import app.player.media.dsp.PitchAudioProcessorChain
 import app.player.media.dsp.PitchShiftAudioProcessor
 import app.player.media.dsp.PitchShiftNative
-import io.ffmedia3.audio.FfmpegAudio
-import io.ffmedia3.audio.FfmpegAudioRenderers
-import io.ffmedia3.decoder.DecoderMode
-import io.ffmedia3.extractor.FfmpegExtractorsFactory
-import io.ffmedia3.video.FfmpegVideo
-import io.ffmedia3.video.FfmpegVideoRenderers
+import dev.nextplayer.ffmpeg.FfmpegExtractorsFactory
+import dev.nextplayer.ffmpeg.FfmpegLibrary
+import dev.nextplayer.ffmpeg.FfmpegMediaSourceFactory
+import dev.nextplayer.ffmpeg.FfmpegRenderersFactory
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object PlayerFactory {
 
-    /**
-     * Whether FFMedia3's FFmpeg audio decoders loaded. They live in their own native library
-     * (libffmedia3_audio.so), packaged only after ffmedia3/scripts/build-native.sh ran; the
-     * video decoders are a separate library and are asked separately.
-     */
-    fun isFfmpegAudioAvailable(): Boolean = FfmpegAudio.isAvailable
+    // Decoders every NextFFmpeg pack contains; their presence tells the two
+    // availability checks below that the native library loaded with decoders.
+    private val AUDIO_DECODER_PROBES = listOf(MimeTypes.AUDIO_AAC, MimeTypes.AUDIO_MPEG)
+    private val VIDEO_DECODER_PROBES = listOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_H265)
 
-    /** [isFfmpegAudioAvailable] for the video decoders (libffmedia3_video.so). */
-    fun isFfmpegVideoAvailable(): Boolean = FfmpegVideo.isAvailable
+    /**
+     * Whether FFmpeg can decode audio: the native pack is packaged and loaded.
+     * False in builds made without `./gradlew nativeBuild`; the fallback
+     * coordinator then skips the FFmpeg step and goes to transcoding directly.
+     */
+    fun isFfmpegAudioAvailable(): Boolean = hasFfmpegDecoder(AUDIO_DECODER_PROBES)
+
+    fun isFfmpegVideoAvailable(): Boolean = hasFfmpegDecoder(VIDEO_DECODER_PROBES)
+
+    private fun hasFfmpegDecoder(mimeTypes: List<String>): Boolean {
+        if (!FfmpegLibrary.isAvailable()) return false
+        return mimeTypes.any { FfmpegLibrary.supportsFormat(it) }
+    }
 
     fun create(
         context: Context,
@@ -55,16 +64,21 @@ object PlayerFactory {
         PitchShiftNative.startLoading(context, log)
 
         val dataSourceFactory = LocalOnlyDataSource.factory(context)
-        // Media3's extractors keep first refusal on every file; FFmpeg's demuxers take the
-        // containers they cannot sniff (AVI, WMV, RealMedia, ...). Subtitles keep Media3's
-        // parsers with the app's timing offset, set through the extractors factory.
-        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, FfmpegExtractorsFactory())
-            .setSubtitleParserFactory(subtitleFactory)
+        // Media3's extractors sniff every file first; the FFmpeg extractor only
+        // reads the containers they reject (WMA, AIFF, MXF, RealMedia, ...).
+        val mediaSourceFactory = FfmpegMediaSourceFactory(
+            dataSourceFactory,
+            extractorsFactory = FfmpegExtractorsFactory(),
+            subtitleParserFactory = subtitleFactory
+        )
             .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(3))
-            .experimentalParseSubtitlesDuringExtraction(true)
 
+        // Platform decoders stay first (EXTENSION_RENDERER_MODE_ON) and FFmpeg
+        // is the fallback when a track has no platform decoder or that decoder
+        // fails to initialise; the player is rebuilt with FFmpeg ahead for a
+        // track type when its platform decoder fails at run time.
         val renderersFactory: DefaultRenderersFactory =
-            PitchRenderersFactory(context, pitchProcessor, preferFfmpegAudio, preferFfmpegVideo, subtitleOffsetUs)
+            PitchRenderersFactory(context, pitchProcessor, subtitleOffsetUs, preferFfmpegAudio, preferFfmpegVideo)
 
                 .setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
@@ -108,23 +122,21 @@ private fun buildPitchAudioSink(
         .build()
 
 /**
- * Media3's renderers with FFMedia3's FFmpeg decoders in front of or behind the platform ones.
- *
- * Normally (DecoderMode.AUTO) the platform decoders are asked first and FFmpeg handles what
- * they cannot, which keeps hardware decoding for H.264/AAC and the like. When a platform
- * decoder failed on the current item, PlaybackFallbackCoordinator rebuilds the player with the
- * prefer flag of that track type, and FFmpeg then decodes that track first. Without the native
- * libraries (an app built before ffmedia3/scripts/build-native.sh ran, or a device ABI they
- * were not built for) FFMedia3 builds the platform renderers alone and playback goes on.
+ * Media3's renderers with the pitch audio sink and the subtitle offset, plus
+ * the FFmpeg audio and video renderers from [FfmpegRenderersFactory] behind
+ * the platform decoders.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class PitchRenderersFactory(
     context: Context,
     private val pitchProcessor: PitchShiftAudioProcessor,
+    private val subtitleOffsetUs: () -> Long = { 0L },
+    // FFmpeg renders that track type before the platform decoders. The player
+    // is rebuilt this way by PlayerEngineHost when a platform decoder fails at
+    // run time; the other track type keeps its normal order.
     private val preferFfmpegAudio: Boolean = false,
-    private val preferFfmpegVideo: Boolean = false,
-    private val subtitleOffsetUs: () -> Long = { 0L }
-) : DefaultRenderersFactory(context) {
+    private val preferFfmpegVideo: Boolean = false
+) : FfmpegRenderersFactory(context) {
 
     // Media3 hands every build*Renderers method the same list, which already holds the video
     // and audio renderers here: only the text renderers added by super take the subtitle
@@ -148,7 +160,8 @@ internal class PitchRenderersFactory(
     ): AudioSink? =
         buildPitchAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams, pitchProcessor)
 
-    override fun buildAudioRenderers(
+    // Public for the same reason as buildVideoRenderers (renderer order is unit-testable).
+    public override fun buildAudioRenderers(
         context: Context,
         extensionRendererMode: Int,
         mediaCodecSelector: MediaCodecSelector,
@@ -158,16 +171,9 @@ internal class PitchRenderersFactory(
         eventListener: AudioRendererEventListener,
         out: ArrayList<Renderer>
     ) {
-        FfmpegAudioRenderers.build(
-            context, mediaCodecSelector, enableDecoderFallback, audioSink,
-            eventHandler, eventListener, out,
-            platformRenderers = { platformRenderers ->
-                super.buildAudioRenderers(
-                    context, extensionRendererMode, platformRenderers, enableDecoderFallback,
-                    audioSink, eventHandler, eventListener, out
-                )
-            },
-            mode = if (preferFfmpegAudio) DecoderMode.PREFER_FFMPEG else DecoderMode.AUTO
+        super.buildAudioRenderers(
+            context, placementMode(extensionRendererMode, preferFfmpegAudio), mediaCodecSelector,
+            enableDecoderFallback, audioSink, eventHandler, eventListener, out
         )
     }
 
@@ -185,15 +191,21 @@ internal class PitchRenderersFactory(
         allowedVideoJoiningTimeMs: Long,
         out: ArrayList<Renderer>
     ) {
-        FfmpegVideoRenderers.build(
-            context, mediaCodecSelector, eventHandler, eventListener, allowedVideoJoiningTimeMs, out,
-            platformRenderers = { platformRenderers ->
-                super.buildVideoRenderers(
-                    context, extensionRendererMode, platformRenderers, enableDecoderFallback,
-                    eventHandler, eventListener, allowedVideoJoiningTimeMs, out
-                )
-            },
-            mode = if (preferFfmpegVideo) DecoderMode.PREFER_FFMPEG else DecoderMode.AUTO
+        super.buildVideoRenderers(
+            context, placementMode(extensionRendererMode, preferFfmpegVideo), mediaCodecSelector,
+            enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out
         )
     }
+
+    /**
+     * The mode handed to the track type's builder: PREFER puts the FFmpeg
+     * renderer of a preferred type ahead of the platform renderers, while OFF
+     * keeps it out whatever the preference says.
+     */
+    private fun placementMode(extensionRendererMode: Int, prefer: Boolean): Int =
+        if (prefer && extensionRendererMode != DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF) {
+            DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+        } else {
+            extensionRendererMode
+        }
 }

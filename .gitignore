@@ -3,11 +3,11 @@ build/
 .cxx/
 .kotlin/
 local.properties
-__pycache__/
 
-# Vendored FFMedia3: downloaded native sources and the libraries its build script produces.
-ffmedia3/native/sources/
-ffmedia3/ffmedia3-*/src/main/jniLibs/
+# NextFFmpeg native build: downloaded sources and built libraries (./gradlew nativeBuild).
+nextffmpeg/native/ffmpeg/sources/
+nextffmpeg/native/ffmpeg/output/
+__pycache__/
 
 # Signing material must never be committed.
 *.p12

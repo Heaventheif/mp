@@ -10,8 +10,6 @@
     <string name="license_viewer_title">%1$s License (full text)</string>
     <string name="license_androidx">AndroidX, Media3 1.11.1 &amp; Compose</string>
     <string name="license_dav1d">dav1d 1.6.0</string>
-    <string name="license_ffmpeg">FFmpeg 9.0.3 (libavcodec, libavformat, libavutil, libswresample, libswscale)</string>
-    <string name="license_ffmedia3">FFMedia3 0.2.0</string>
     <string name="license_signalsmith">Signalsmith Stretch/Linear</string>
     <string name="license_kotlin">Kotlin &amp; kotlinx.coroutines</string>
     <string name="license_guava">Guava</string>

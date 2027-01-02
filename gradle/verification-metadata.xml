@@ -3,10 +3,6 @@
    <configuration>
       <verify-metadata>true</verify-metadata>
       <verify-signatures>false</verify-signatures>
-      <trusted-artifacts>
-         <!-- Built by this repository itself (.github/workflows/build.yml) -->
-         <trust group="io.ffmedia3"/>
-      </trusted-artifacts>
    </configuration>
    <components>
       <component group="androidx.activity" name="activity" version="1.13.0">

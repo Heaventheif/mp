@@ -10,7 +10,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # The FFmpeg native build (NextFFmpeg) takes about 20 minutes on its own.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
@@ -35,47 +36,17 @@ jobs:
             "platforms;android-37.1" "build-tools;37.0.0" \
             "ndk;28.2.13676358" "cmake;3.22.1"
 
-      # FFMedia3's FFmpeg decoders are prebuilt shared libraries. Without this step the APK
-      # is built on the platform decoders alone (FFmpeg reports nothing as supported).
-      # meson/ninja build libdav1d, which FFmpeg's video decoder uses for AV1.
-      - name: Build FFMedia3 native libraries (arm64-v8a)
+      # NextFFmpeg builds FFmpeg 9, dav1d and libass with the NDK installed
+      # above; dav1d, FreeType, FriBidi, HarfBuzz and libass need meson and ninja
+      # (nextffmpeg/native/build.sh).
+      - name: Install native build tools
         run: |
-          python3 -m pip install --user meson ninja
-          bash ffmedia3/scripts/fetch-native-sources.sh
-          bash ffmedia3/scripts/build-native.sh \
-            --ndk "$ANDROID_HOME/ndk/28.2.13676358" \
-            --features "extractor audio video" --with-dav1d --abis arm64-v8a
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config
 
-      - name: Build AARs and publish them to local-maven (used by the APK build)
+      - name: Build FFmpeg native libraries
         shell: bash
-        run: |
-          # Remove old AARs so Gradle builds from the source modules
-          rm -rf local-maven/io/ffmedia3
-          modules="common extractor audio video"
-          tasks=""
-          for m in $modules; do tasks="$tasks :ffmedia3:ffmedia3-$m:assembleRelease"; done
-          # Retry download errors only
-          for attempt in 1 2 3; do
-            bash ./gradlew --no-daemon $tasks 2>&1 | tee aar.log && break
-            [ "$attempt" -lt 3 ] && grep -qE "Received status code (429|5[0-9][0-9])" aar.log || exit 1
-            sleep $((attempt * 60))
-          done
-
-          version=0.2.0-local
-          for m in $modules; do
-            name="ffmedia3-$m"
-            dir="local-maven/io/ffmedia3/$name/$version"
-            mkdir -p "$dir"
-            cp "ffmedia3/$name/build/outputs/aar/$name-release.aar" "$dir/$name-$version.aar"
-            if [ "$m" != common ]; then
-              unzip -l "$dir/$name-$version.aar" | grep -q "jni/arm64-v8a/libffmedia3_$m.so"
-              deps="<dependencies><dependency><groupId>io.ffmedia3</groupId><artifactId>ffmedia3-common</artifactId><version>$version</version></dependency></dependencies>"
-            else
-              deps=""
-            fi
-            printf '<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>io.ffmedia3</groupId><artifactId>%s</artifactId><version>%s</version><packaging>aar</packaging>%s</project>\n' \
-              "$name" "$version" "$deps" > "$dir/$name-$version.pom"
-          done
+        run: bash ./gradlew --no-daemon nativeBuild -PabiOnly=arm64-v8a
 
       - name: Decode keystore
         env:
@@ -109,32 +80,10 @@ jobs:
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release.apk
 
-      # Fail the job if the APK does not ship the FFMedia3 libraries
-      - name: Verify native libraries inside the APK
-        run: |
-          apk=app/build/outputs/apk/release/app-release.apk
-          list=$(unzip -l "$apk")
-          for m in extractor audio video; do
-            grep -q "lib/arm64-v8a/libffmedia3_$m.so" <<<"$list" || { echo "Missing libffmedia3_$m.so in APK"; exit 1; }
-          done
-          grep "lib/arm64-v8a/" <<<"$list"
-
       - uses: actions/upload-artifact@v7
         with:
           name: signed-apk
           path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ffmedia3-aar
-          path: local-maven/io/ffmedia3
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ffmedia3-so
-          path: ffmedia3/ffmedia3-*/src/main/jniLibs/**/*.so
           if-no-files-found: error
 
       - name: Save Gradle cache

@@ -13,7 +13,8 @@
 - سرعة التشغيل، تكرار A-B، معادل صوتي، تغيير طبقة الصوت ومؤثرات الصوت.
 - ترجمات مدمجة وخارجية، ضبط التوقيت والمظهر، وبحث عبر الإنترنت (يتطلب خادماً خاصاً عبر HTTPS).
 - تحويل الصوت غير المدعوم تلقائياً.
-- ترميزات إضافية عبر FFmpeg و dav1d.
+- فك AV1 عبر dav1d، وبقية الترميزات بمفككات الجهاز.
+- فك ما لا يدعمه Media3 أو مشغّل النظام عبر NextFFmpeg (FFmpeg 9): صوت WMA وRealAudio وMonkey's Audio وTAK وShorten وDSD (dsf) وAC-3/E-AC-3/DTS الخام وAIFF/AU/VOC/CAF، وفيديو WMV3/VC-1 وRealVideo (rm/rmvb) وFFV1 والحزم MXF وY4M وH.264/H.265 الخام، وترجمات ASS/SSA مدمجة وخارجية عبر libass. تبقى مفككات الجهاز هي الخيار الأول، ويُستخدم FFmpeg عند عدم دعم الترميز أو فشل المفكك.
 
 ## البنية
 
@@ -25,33 +26,30 @@
 | `data` | الإعدادات والمكتبة والترجمة عبر الإنترنت |
 | `media` | المشغل ومعالجة الصوت والترجمة |
 | `core` | المكونات المشتركة وقاعدة البيانات |
-| `ffmedia3` | مصدر FFMedia3 (JNI) وسكربتات البناء |
-| `local-maven` | مكتبات AAR محلية |
+| `local-maven` | مفكك AV1 (AAR) |
+| `nextffmpeg` | مكتبة NextFFmpeg: مفككات FFmpeg ومستخرج الحزم (وحدات `core` و`pack-full` وبناء `native/`) |
 | `Tests` | الاختبارات |
 
 ## البناء
 
 ### GitHub Actions
 
-شغّل **Build signed APK** يدوياً. في job واحدة: يبني `.so` ثم `AAR` ثم `APK` ويوقعه (arm64-v8a فقط).
+شغّل **Build signed APK** يدوياً (arm64-v8a فقط). تبني السيرفرة مكتبات FFmpeg الأصلية (NextFFmpeg) قبل تجميع التطبيق، ويستغرق البناء نحو ٣٠ دقيقة.
 
 الأسرار المطلوبة: `KEYSTORE_BASE64` و `KEYSTORE_PASSWORD` و `KEY_ALIAS` و `KEY_PASSWORD`.
 
-المخرجات: `signed-apk` و `ffmedia3-aar` و `ffmedia3-so`.
+المخرجات: `signed-apk`.
 
 ### محلياً (Linux)
 
-المتطلبات: JDK 21، وAndroid SDK 37.1، وNDK 28.2.13676358، وCMake 3.22.1، وMeson، وNinja.
+المتطلبات: JDK 21، وAndroid SDK 37.1، وNDK 28.2.13676358، وCMake 3.22.1، ولبناء مكتبات FFmpeg: make وcurl وpkg-config وpython3 وmeson وninja.
 
 ```bash
-# Fetch sources and build the native libraries
-bash ffmedia3/scripts/fetch-native-sources.sh
-bash ffmedia3/scripts/build-native.sh --features "extractor audio video" --with-dav1d --abis arm64-v8a
-# Build the app
+./gradlew nativeBuild -PabiOnly=arm64-v8a          # مرة واحدة: يبني FFmpeg وdav1d وlibass
 ./gradlew -PabiOnly=arm64-v8a :app:assembleRelease
 ```
 
-إذا وُجد `local-maven/io/ffmedia3` استُخدمت ملفات AAR بدل المصدر، فاحذفه بعد تعديل `ffmedia3/`.
+بدون `nativeBuild` يُبنى التطبيق أيضاً ويستخدم مفككات الجهاز وdav1d فقط (لا يتوفر فك FFmpeg).
 
 ## المكتبات الخارجية
 
@@ -63,10 +61,19 @@ bash ffmedia3/scripts/build-native.sh --features "extractor audio video" --with-
 | DataStore | 1.3.0 | Apache-2.0 |
 | Kotlin / Coroutines | 2.3.21 / 1.11.0 | Apache-2.0 |
 | Guava | 33.8.0 | Apache-2.0 |
-| FFMedia3 | 0.2.0 | Apache-2.0 |
-| FFmpeg | 9.0.3 | LGPL-2.1-or-later |
-| dav1d | 1.6.0 | BSD-2-Clause |
+| dav1d | 1.6.0 (مفكك AV1 من Media3) و1.5.1 (داخل NextFFmpeg) | BSD-2-Clause |
+| NextFFmpeg: FFmpeg | 9.0.1 | LGPL-2.1 أو أحدث |
+| NextFFmpeg: libass | 0.17.5 | ISC |
+| NextFFmpeg: FreeType | 2.14.1 | FreeType License (FTL) / GPL-2.0 |
+| NextFFmpeg: FriBidi | 1.0.16 | LGPL-2.1 أو أحدث |
+| NextFFmpeg: HarfBuzz | 14.4.0 | رخصة HarfBuzz الشبيهة بـ MIT |
 | Signalsmith Stretch/Linear | مضمّنة | MIT |
+
+## الصيغ غير المدعومة
+
+- `.pcm` الخام بلا ترويسة: يحتاج معدل العينة وعدد القنوات، وهي غير مذكورة في الملف.
+- `.dff` (DSDIFF): لا يحتوي FFmpeg 9 على قارئ لها (يدعم `.dsf` فقط).
+- `.mid` و`.midi`: لا يحتوي FFmpeg على مفكك لصوت MIDI.
 
 ## الرخصة
 

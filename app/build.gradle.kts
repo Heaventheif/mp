@@ -133,6 +133,10 @@ dependencies {
 
     implementation(libs.media3.decoder.av1)
 
+    // The FFmpeg pack carries the native libraries (libavcodec, libass and the
+    // JNI bridge); :media:player uses its Kotlin API through :nextffmpeg:core.
+    implementation(project(":nextffmpeg:pack-full"))
+
     implementation(libs.profileinstaller)
 
     constraints {

@@ -7,7 +7,8 @@ domain module.  Run:  python3 tools/check_architecture.py
 
 Validates: `project(":x")` dependencies declared in module build files (comments are stripped
 first), layer direction rules in ALLOWED, self/undeclared dependencies, cycles, and that
-`domain` modules apply no Android plugin.
+`domain` modules apply no Android plugin.  `nextffmpeg` is the vendored NextFFmpeg library
+(`nextffmpeg/`); only `media` and `app` may depend on it.
 Does NOT validate: Kotlin/Java imports, `api` vs `implementation` exposure, transitive
 visibility, typesafe `projects.x` accessors, or dependency versions.
 """
@@ -21,13 +22,13 @@ ALLOWED = {
     "core":    ({"core"}, set()),
     "domain":  ({"core", "domain"}, set()),
     "data":    ({"core", "domain", "data"}, set()),
-    "media":   ({"core", "domain", "media"},
-                {":ffmedia3:ffmedia3-extractor", ":ffmedia3:ffmedia3-audio", ":ffmedia3:ffmedia3-video"}),
+    # NextFFmpeg is a vendored library: its modules depend on each other only.
+    "nextffmpeg": ({"nextffmpeg"}, set()),
+    "media":   ({"core", "domain", "media", "nextffmpeg"},
+                {}),
     # features consume domain contracts and only the client side of playback
     "feature": ({"core", "domain"}, {":media:player-client"}),
-    "app":     ({"core", "domain", "data", "media", "feature"}, set()),
-    # Vendored FFMedia3 modules (ffmedia3/): self-contained, they depend on no app module.
-    "ffmedia3": ({"ffmedia3"}, set()),
+    "app":     ({"core", "domain", "data", "media", "feature", "nextffmpeg"}, set()),
 }
 
 
