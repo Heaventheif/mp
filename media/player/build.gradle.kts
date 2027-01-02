@@ -48,7 +48,7 @@ dependencies {
     // FFMedia3's FFmpeg decoders and demuxer fallback. Their native libraries are packaged
     // through these modules once ffmedia3/scripts/build-native.sh has run; until then the
     // player stays on the platform decoders.
-    // Use the prebuilt AARs (see .github/workflows/ffmedia3-aar.yml) when present, else the sources.
+    // Use the prebuilt AARs (see .github/workflows/build.yml) when present, else the sources.
     val prebuilt = rootProject.file("local-maven/io/ffmedia3").isDirectory
     if (prebuilt) {
         implementation("io.ffmedia3:ffmedia3-extractor:0.2.0-local")

@@ -4,7 +4,7 @@
       <verify-metadata>true</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
-         <!-- Built by this repository itself (.github/workflows/ffmedia3-aar.yml) -->
+         <!-- Built by this repository itself (.github/workflows/build.yml) -->
          <trust group="io.ffmedia3"/>
       </trusted-artifacts>
    </configuration>
