@@ -35,13 +35,16 @@ jobs:
             "platforms;android-37.1" "build-tools;37.0.0" \
             "ndk;28.2.13676358" "cmake;3.22.1"
 
-      # nextffmpeg's FFmpeg libraries are built by its native script; the pack's CMake step
-      # (part of assembleRelease) then compiles the JNI bridge against them. Without this
-      # step the APK is built on the platform decoders alone.
-      - name: Build nextffmpeg native libraries (full profile, arm64-v8a)
+      # FFMedia3's FFmpeg decoders are prebuilt shared libraries. Without this step the APK
+      # is built on the platform decoders alone (FFmpeg reports nothing as supported).
+      # meson/ninja build libdav1d, which FFmpeg's video decoder uses for AV1.
+      - name: Build FFMedia3 native libraries (arm64-v8a)
         run: |
           python3 -m pip install --user meson ninja
-          ABIS=arm64-v8a bash nextffmpeg/native/build.sh --profile=full
+          bash ffmedia3/scripts/fetch-native-sources.sh
+          bash ffmedia3/scripts/build-native.sh \
+            --ndk "$ANDROID_HOME/ndk/28.2.13676358" \
+            --features "extractor audio video" --with-dav1d --abis arm64-v8a
 
       - name: Decode keystore
         env:

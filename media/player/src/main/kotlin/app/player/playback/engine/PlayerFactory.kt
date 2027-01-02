@@ -12,34 +12,34 @@ import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
-import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
-import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.text.SubtitleParser
 import app.player.media.dsp.PitchAudioProcessorChain
 import app.player.media.dsp.PitchShiftAudioProcessor
 import app.player.media.dsp.PitchShiftNative
-import dev.nextplayer.ffmpeg.FfmpegAudioRenderer
-import dev.nextplayer.ffmpeg.FfmpegLibrary
-import dev.nextplayer.ffmpeg.FfmpegVideoRenderer
+import io.ffmedia3.audio.FfmpegAudio
+import io.ffmedia3.audio.FfmpegAudioRenderers
+import io.ffmedia3.decoder.DecoderMode
+import io.ffmedia3.extractor.FfmpegExtractorsFactory
+import io.ffmedia3.video.FfmpegVideo
+import io.ffmedia3.video.FfmpegVideoRenderers
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object PlayerFactory {
 
     /**
-     * Whether the nextffmpeg pack loaded. One native library (libnextffmpeg.so) carries the
-     * audio and the video decoders, and it is packaged only after
-     * `./gradlew nativeBuild -PnextffmpegProfile=full`; until then both answers are false and
-     * playback stays on the platform decoders.
+     * Whether FFMedia3's FFmpeg audio decoders loaded. They live in their own native library
+     * (libffmedia3_audio.so), packaged only after ffmedia3/scripts/build-native.sh ran; the
+     * video decoders are a separate library and are asked separately.
      */
-    fun isFfmpegAudioAvailable(): Boolean = FfmpegLibrary.isAvailable()
+    fun isFfmpegAudioAvailable(): Boolean = FfmpegAudio.isAvailable
 
-    /** [isFfmpegAudioAvailable]: both track types share the one native library. */
-    fun isFfmpegVideoAvailable(): Boolean = FfmpegLibrary.isAvailable()
+    /** [isFfmpegAudioAvailable] for the video decoders (libffmedia3_video.so). */
+    fun isFfmpegVideoAvailable(): Boolean = FfmpegVideo.isAvailable
 
     fun create(
         context: Context,
@@ -55,7 +55,10 @@ object PlayerFactory {
         PitchShiftNative.startLoading(context, log)
 
         val dataSourceFactory = LocalOnlyDataSource.factory(context)
-        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+        // Media3's extractors keep first refusal on every file; FFmpeg's demuxers take the
+        // containers they cannot sniff (AVI, WMV, RealMedia, ...). Subtitles keep Media3's
+        // parsers with the app's timing offset, set through the extractors factory.
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, FfmpegExtractorsFactory())
             .setSubtitleParserFactory(subtitleFactory)
             .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(3))
             .experimentalParseSubtitlesDuringExtraction(true)
@@ -105,13 +108,14 @@ private fun buildPitchAudioSink(
         .build()
 
 /**
- * Media3's renderers with nextffmpeg's FFmpeg audio and video renderers behind the platform
- * ones (EXTENSION_RENDERER_MODE_ON): a track goes to FFmpeg when no platform decoder handles
- * it, so hardware decoding stays in use for H.264/AAC and the like. When a platform decoder
- * failed on the current item, PlaybackFallbackCoordinator rebuilds the player with the prefer
- * flag of that track type and FFmpeg is then asked first for that track. The FFmpeg renderers
- * report nothing as supported until libnextffmpeg.so is packaged (after `./gradlew nativeBuild`),
- * so playback goes on without them meanwhile.
+ * Media3's renderers with FFMedia3's FFmpeg decoders in front of or behind the platform ones.
+ *
+ * Normally (DecoderMode.AUTO) the platform decoders are asked first and FFmpeg handles what
+ * they cannot, which keeps hardware decoding for H.264/AAC and the like. When a platform
+ * decoder failed on the current item, PlaybackFallbackCoordinator rebuilds the player with the
+ * prefer flag of that track type, and FFmpeg then decodes that track first. Without the native
+ * libraries (an app built before ffmedia3/scripts/build-native.sh ran, or a device ABI they
+ * were not built for) FFMedia3 builds the platform renderers alone and playback goes on.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class PitchRenderersFactory(
@@ -154,21 +158,23 @@ internal class PitchRenderersFactory(
         eventListener: AudioRendererEventListener,
         out: ArrayList<Renderer>
     ) {
-        super.buildAudioRenderers(
-            context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
-            audioSink, eventHandler, eventListener, out
-        )
-        placeFfmpegRenderer(
-            out, preferFfmpegAudio, extensionRendererMode,
-            isPlatformRenderer = { it is MediaCodecAudioRenderer },
-            create = { FfmpegAudioRenderer(eventHandler, eventListener, audioSink) }
+        FfmpegAudioRenderers.build(
+            context, mediaCodecSelector, enableDecoderFallback, audioSink,
+            eventHandler, eventListener, out,
+            platformRenderers = { platformRenderers ->
+                super.buildAudioRenderers(
+                    context, extensionRendererMode, platformRenderers, enableDecoderFallback,
+                    audioSink, eventHandler, eventListener, out
+                )
+            },
+            mode = if (preferFfmpegAudio) DecoderMode.PREFER_FFMPEG else DecoderMode.AUTO
         )
     }
 
     // Public override (DEBT-6): widens the protected DefaultRenderersFactory method so
     // the renderer registration and ordering are unit-testable. dav1d (the AV1 decoder
-    // AAR) is registered reflectively by DefaultRenderersFactory in super; see
-    // Dav1dRegistrationTest.
+    // AAR) is registered reflectively by DefaultRenderersFactory, which runs inside
+    // platformRenderers; see Dav1dRegistrationTest.
     public override fun buildVideoRenderers(
         context: Context,
         extensionRendererMode: Int,
@@ -179,35 +185,15 @@ internal class PitchRenderersFactory(
         allowedVideoJoiningTimeMs: Long,
         out: ArrayList<Renderer>
     ) {
-        super.buildVideoRenderers(
-            context, extensionRendererMode, mediaCodecSelector,
-            enableDecoderFallback, eventHandler, eventListener,
-            allowedVideoJoiningTimeMs, out
+        FfmpegVideoRenderers.build(
+            context, mediaCodecSelector, eventHandler, eventListener, allowedVideoJoiningTimeMs, out,
+            platformRenderers = { platformRenderers ->
+                super.buildVideoRenderers(
+                    context, extensionRendererMode, platformRenderers, enableDecoderFallback,
+                    eventHandler, eventListener, allowedVideoJoiningTimeMs, out
+                )
+            },
+            mode = if (preferFfmpegVideo) DecoderMode.PREFER_FFMPEG else DecoderMode.AUTO
         )
-        placeFfmpegRenderer(
-            out, preferFfmpegVideo, extensionRendererMode,
-            isPlatformRenderer = { it is MediaCodecVideoRenderer },
-            create = { FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener) }
-        )
-    }
-
-    /**
-     * Adds one FFmpeg renderer at the end of [out] (platform decoders first), or in front of
-     * the first platform renderer of its track type when [preferFfmpeg] holds for this rebuild
-     * or the extension mode is PREFER. EXTENSION_RENDERER_MODE_OFF adds nothing, so the
-     * inherited switch keeps disabling FFmpeg as a whole.
-     */
-    private fun placeFfmpegRenderer(
-        out: ArrayList<Renderer>,
-        preferFfmpeg: Boolean,
-        extensionRendererMode: Int,
-        isPlatformRenderer: (Renderer) -> Boolean,
-        create: () -> Renderer
-    ) {
-        if (extensionRendererMode == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF) return
-        val first = preferFfmpeg ||
-            extensionRendererMode == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
-        val index = if (first) out.indexOfFirst(isPlatformRenderer) else out.size
-        out.add(index.coerceAtLeast(0), create())
     }
 }

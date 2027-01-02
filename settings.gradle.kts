@@ -56,12 +56,9 @@ include(":domain:playback")
 include(":domain:subtitles")
 include(":domain:settings")
 
-// Vendored nextffmpeg modules under nextffmpeg/: the Kotlin API and JNI sources of :core and
-// the native packs. :app packages pack-full (every decoder); the other packs stay buildable
-// so the selection can change with one dependency line; see documents/ARCHITECTURE.md.
-include(":nextffmpeg:core")
-include(":nextffmpeg:pack-lite")
-include(":nextffmpeg:pack-hevc")
-include(":nextffmpeg:pack-av1")
-include(":nextffmpeg:pack-full")
-include(":nextffmpeg:pack-ass")
+// Vendored FFMedia3 modules under ffmedia3/: FFmpeg's audio and video decoders and the
+// demuxer fallback of :media:player. They depend on no app module; see documents/ARCHITECTURE.md.
+include(":ffmedia3:ffmedia3-common")
+include(":ffmedia3:ffmedia3-extractor")
+include(":ffmedia3:ffmedia3-audio")
+include(":ffmedia3:ffmedia3-video")

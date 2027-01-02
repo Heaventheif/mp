@@ -1,6 +1,0 @@
-name = "nextffmpeg_verified"
-version = "0.1.0"
-defaultTargets = ["NextFfmpegVerified"]
-
-[[lean_lib]]
-name = "NextFfmpegVerified"

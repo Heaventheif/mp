@@ -6,8 +6,8 @@ tree contains no `src/test` folders and no test dependencies.
 ## Layout
 
 - `tests/<module>/src/test/...` — test sources for each module.
-- `tests/nextffmpeg/core/src/test/...` and `.../src/androidTest/...` — the unit and
-  instrumented tests of the vendored nextffmpeg core, kept here from the library's own folders.
+- `tests/ffmedia3/<module>/src/test/...` — the unit tests of the vendored FFMedia3
+  modules, kept here from the library's own `src/test` folders.
 - `manifest.json` — source version, package version, and SHA-256 hashes of the
   build files the tests were written for.
 - `run-tests.py` — checks the version and hashes, copies the source to a temporary
@@ -41,4 +41,5 @@ The runner script itself is not part of the package as shipped in this source tr
 `app`, `core/model`, `core/database`, `data/library`, `data/online`, `data/prefs`,
 `feature/library`, `feature/player-audio`, `feature/player-video`, `feature/settings`,
 `media/audio-dsp`, `media/player-client`, `media/player`, and `media/subtitle`, plus the
-vendored `nextffmpeg/core` (the library's own unit tests; its instrumented tests need a device).
+vendored modules `ffmedia3/ffmedia3-common`, `ffmedia3/ffmedia3-extractor`,
+`ffmedia3/ffmedia3-audio`, and `ffmedia3/ffmedia3-video` (the library's own unit tests).

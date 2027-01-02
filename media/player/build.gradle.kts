@@ -45,9 +45,12 @@ dependencies {
     implementation(libs.core.ktx)
     implementation(libs.coroutines.android)
 
-    // nextffmpeg's Kotlin API and Media3 integration. The native library comes with the pack
-    // :app packages (:nextffmpeg:pack-full); without it the player stays on the platform decoders.
-    implementation(project(":nextffmpeg:core"))
+    // FFMedia3's FFmpeg decoders and demuxer fallback. Their native libraries are packaged
+    // through these modules once ffmedia3/scripts/build-native.sh has run; until then the
+    // player stays on the platform decoders.
+    implementation(project(":ffmedia3:ffmedia3-extractor"))
+    implementation(project(":ffmedia3:ffmedia3-audio"))
+    implementation(project(":ffmedia3:ffmedia3-video"))
 
     api(libs.guava) {
         because("ListenableFuture/SettableFuture used by the service wiring")

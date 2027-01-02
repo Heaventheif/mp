@@ -1,0 +1,14 @@
+# Every native library exports its JNI entry point and nothing else. The C++ code of the
+# libraries is written to be independent (a feature's sources never call another feature's), and
+# this makes the dynamic linker enforce it: a library that accidentally needed a symbol of
+# another would fail to link (with --no-undefined) or, at run time, to load, instead of silently
+# binding to code that was built against a different FFmpeg.
+#
+# (Weak symbols of the C++ standard library's template instantiations would otherwise be
+# exported as well; hiding them also keeps the libraries' symbol tables small.)
+{
+  global:
+    JNI_OnLoad;
+  local:
+    *;
+};

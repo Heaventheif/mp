@@ -5,10 +5,9 @@ build/
 local.properties
 __pycache__/
 
-# Vendored nextffmpeg: what native/build.sh downloads and produces.
-nextffmpeg/native/ffmpeg/sources/
-nextffmpeg/native/ffmpeg/build/
-nextffmpeg/native/ffmpeg/output/
+# Vendored FFMedia3: downloaded native sources and the libraries its build script produces.
+ffmedia3/native/sources/
+ffmedia3/ffmedia3-*/src/main/jniLibs/
 
 # Signing material must never be committed.
 *.p12
