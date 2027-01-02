@@ -39,6 +39,8 @@ jobs:
       # is built on the platform decoders alone (FFmpeg reports nothing as supported).
       # meson/ninja build libdav1d, which FFmpeg's video decoder uses for AV1.
       - name: Build FFMedia3 native libraries (arm64-v8a)
+        # Skipped once the prebuilt AARs are committed
+        if: ${{ hashFiles('local-maven/io/ffmedia3/**/*.aar') == '' }}
         run: |
           python3 -m pip install --user meson ninja
           bash ffmedia3/scripts/fetch-native-sources.sh

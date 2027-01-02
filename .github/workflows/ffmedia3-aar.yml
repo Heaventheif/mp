@@ -1,0 +1,67 @@
+name: Build FFMedia3 AARs
+
+# Manual only. Run it again after changing anything under ffmedia3/.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.1" "build-tools;37.0.0" \
+            "ndk;28.2.13676358" "cmake;3.22.1"
+
+      - name: Build native libraries
+        run: |
+          python3 -m pip install --user meson ninja
+          bash ffmedia3/scripts/fetch-native-sources.sh
+          bash ffmedia3/scripts/build-native.sh \
+            --ndk "$ANDROID_HOME/ndk/28.2.13676358" \
+            --features "extractor audio video" --with-dav1d --abis arm64-v8a
+
+      - name: Build AARs and publish them to local-maven
+        run: |
+          # Remove old AARs so Gradle builds from the source modules
+          rm -rf local-maven/io/ffmedia3
+          modules="common extractor audio video"
+          tasks=""
+          for m in $modules; do tasks="$tasks :ffmedia3:ffmedia3-$m:assembleRelease"; done
+          bash ./gradlew --no-daemon $tasks
+
+          version=0.2.0-local
+          for m in $modules; do
+            name="ffmedia3-$m"
+            dir="local-maven/io/ffmedia3/$name/$version"
+            mkdir -p "$dir"
+            cp "ffmedia3/$name/build/outputs/aar/$name-release.aar" "$dir/$name-$version.aar"
+            if [ "$m" != common ]; then
+              unzip -l "$dir/$name-$version.aar" | grep -q "jni/arm64-v8a/libffmedia3_$m.so"
+              deps="<dependencies><dependency><groupId>io.ffmedia3</groupId><artifactId>ffmedia3-common</artifactId><version>$version</version></dependency></dependencies>"
+            else
+              deps=""
+            fi
+            printf '<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>io.ffmedia3</groupId><artifactId>%s</artifactId><version>%s</version><packaging>aar</packaging>%s</project>\n' \
+              "$name" "$version" "$deps" > "$dir/$name-$version.pom"
+          done
+
+      - name: Commit AARs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f local-maven/io/ffmedia3
+          git diff --cached --quiet || git commit -m "Update prebuilt FFMedia3 AARs"
+          git push
