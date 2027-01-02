@@ -44,9 +44,58 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config
 
-      - name: Build FFmpeg native libraries
+      - name: Restore native libraries
+        id: native
+        uses: actions/cache/restore@v6
+        with:
+          path: nextffmpeg/native/ffmpeg/output/full
+          key: native-v1-${{ runner.os }}-arm64-${{ hashFiles('nextffmpeg/native/build.sh', 'nextffmpeg/native/profiles/full.conf', 'gradle/libs.versions.toml') }}
+
+      # build.sh skips any source directory that already exists. Fetch them all
+      # from GitHub: other hosts are unreliable on CI, and FreeType has no
+      # GitHub release asset.
+      - name: Download native sources
+        if: steps.native.outputs.cache-hit != 'true'
         shell: bash
-        run: bash ./gradlew --no-daemon nativeBuild -PabiOnly=arm64-v8a
+        run: |
+          set -euo pipefail
+          version() { sed -n "s/^$1_VERSION=//p" nextffmpeg/native/build.sh; }
+          fetch() {
+            local dir="nextffmpeg/native/ffmpeg/sources/$1"
+            mkdir -p "$dir"
+            echo "Downloading $1"
+            curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/src" "https://github.com/$2"
+            tar -xf "$RUNNER_TEMP/src" -C "$dir" --strip-components=1
+          }
+          ffmpeg=$(version FFMPEG); dav1d=$(version DAV1D); libass=$(version LIBASS)
+          freetype=$(version FREETYPE); fribidi=$(version FRIBIDI); harfbuzz=$(version HARFBUZZ)
+          fetch "ffmpeg-$ffmpeg" "FFmpeg/FFmpeg/archive/refs/tags/n$ffmpeg.tar.gz"
+          fetch "dav1d-$dav1d" "videolan/dav1d/archive/refs/tags/$dav1d.tar.gz"
+          fetch "libass-$libass" "libass/libass/releases/download/$libass/libass-$libass.tar.xz"
+          fetch "freetype-$freetype" "freetype/freetype/archive/refs/tags/VER-${freetype//./-}.tar.gz"
+          fetch "fribidi-$fribidi" "fribidi/fribidi/releases/download/v$fribidi/fribidi-$fribidi.tar.xz"
+          fetch "harfbuzz-$harfbuzz" "harfbuzz/harfbuzz/releases/download/$harfbuzz/harfbuzz-$harfbuzz.tar.xz"
+
+      - name: Build FFmpeg native libraries
+        if: steps.native.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          # Keep ninja output so compiler errors are visible.
+          sed -i -E '/^ +ninja -C/s| >/dev/null||' nextffmpeg/native/build.sh
+          bash ./gradlew --no-daemon nativeBuild -PabiOnly=arm64-v8a
+
+      - name: Show native build logs
+        if: failure()
+        run: |
+          find nextffmpeg/native/ffmpeg/build \( -name config.log -o -name meson-log.txt \) \
+            -exec sh -c 'echo "=== $1"; tail -n 60 "$1"' _ {} \; 2>/dev/null || true
+
+      - name: Save native libraries
+        if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: nextffmpeg/native/ffmpeg/output/full
+          key: ${{ steps.native.outputs.cache-primary-key }}
 
       - name: Decode keystore
         env:
