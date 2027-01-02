@@ -33,11 +33,11 @@ tasks.register<Exec>("nativeBuild") {
     group = "build"
     description = "Builds the NextFFmpeg native libraries (FFmpeg, dav1d, libass and the JNI bridge)."
     workingDir = file("nextffmpeg/native")
-    environment("ANDROID_HOME", nativeSdkDirectory)
+    environment("ANDROID_HOME", nativeSdkDirectory.get())
     // build.sh reads the NDK version from the environment, else from its own catalog.
     environment("ANDROID_NDK_VERSION", libs.versions.ndk.get())
     // Without these inputs a run for other ABIs would be reported UP-TO-DATE.
-    environment("ABIS", nativeAbis.map { it.replace(',', ' ') })
+    environment("ABIS", nativeAbis.get().replace(',', ' '))
     inputs.files(fileTree("nextffmpeg/native") { include("build.sh", "profiles/*.conf") })
     inputs.property("abis", nativeAbis)
     inputs.property("ndkVersion", libs.versions.ndk.get())
