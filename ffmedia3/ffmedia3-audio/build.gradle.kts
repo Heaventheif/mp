@@ -3,7 +3,7 @@ plugins {
 }
 
 // Vendored FFMedia3 module ffmedia3-audio (io.ffmedia3, version 0.2.0), built with the
-// app's toolchain instead of the library's own build-logic; see documents/ARCHITECTURE.md.
+// app's toolchain instead of the library's own build-logic.
 android {
     namespace = "io.ffmedia3.audio"
     compileSdk = 37

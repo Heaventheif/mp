@@ -64,7 +64,9 @@ fun AboutScreenContent(onBack: () -> Unit, feature: AboutFeature) {
         LicenseEntry(R.string.license_ffmpeg, "LGPL-2.1-or-later", R.raw.lgpl21_ffmpeg_license),
         LicenseEntry(R.string.license_ffmedia3, "Apache-2.0", R.raw.apache2_license),
         LicenseEntry(R.string.license_signalsmith, "MIT", R.raw.mit_signalsmith_license),
-        LicenseEntry(R.string.license_androidx, "Apache-2.0", R.raw.apache2_license)
+        LicenseEntry(R.string.license_androidx, "Apache-2.0", R.raw.apache2_license),
+        LicenseEntry(R.string.license_kotlin, "Apache-2.0", R.raw.apache2_license),
+        LicenseEntry(R.string.license_guava, "Apache-2.0", R.raw.apache2_license)
     )
 
     var openLicense by remember { mutableStateOf<LicenseEntry?>(null) }

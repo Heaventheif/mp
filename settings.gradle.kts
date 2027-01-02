@@ -57,7 +57,7 @@ include(":domain:subtitles")
 include(":domain:settings")
 
 // Vendored FFMedia3 modules under ffmedia3/: FFmpeg's audio and video decoders and the
-// demuxer fallback of :media:player. They depend on no app module; see documents/ARCHITECTURE.md.
+// demuxer fallback of :media:player. They depend on no app module.
 include(":ffmedia3:ffmedia3-common")
 include(":ffmedia3:ffmedia3-extractor")
 include(":ffmedia3:ffmedia3-audio")

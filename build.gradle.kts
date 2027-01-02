@@ -12,6 +12,6 @@ plugins {
 // Fails on forbidden module dependencies / cycles; scope is documented in tools/check_architecture.py.
 tasks.register<Exec>("checkArchitecture") {
     group = "verification"
-    description = "Verifies the module dependency direction (see documents/ARCHITECTURE.md)."
+    description = "Verifies the module dependency direction."
     commandLine("python3", "tools/check_architecture.py")
 }

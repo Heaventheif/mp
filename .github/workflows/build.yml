@@ -109,6 +109,16 @@ jobs:
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release.apk
 
+      # Fail the job if the APK does not ship the FFMedia3 libraries
+      - name: Verify native libraries inside the APK
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          list=$(unzip -l "$apk")
+          for m in extractor audio video; do
+            grep -q "lib/arm64-v8a/libffmedia3_$m.so" <<<"$list" || { echo "Missing libffmedia3_$m.so in APK"; exit 1; }
+          done
+          grep "lib/arm64-v8a/" <<<"$list"
+
       - uses: actions/upload-artifact@v7
         with:
           name: signed-apk
